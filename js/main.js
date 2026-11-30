@@ -152,6 +152,10 @@
 
   /* ==========================================================
      3. KURSOR KUSTOM
+     Menyimpan kelas state di <body>:
+       is-hover -> pointer di atas elemen interaktif (cincin membesar)
+       is-press -> sedang menekan
+       is-text  -> pointer di atas teks
      ========================================================== */
   const cursor = document.getElementById("cursor");
   if (cursor && finePointer && !reduceMotion) {
@@ -161,11 +165,15 @@
     let cy = my;
     let rafId = null;
 
+    /* Kursor mengikuti pointer hampir seketika. Nilai 0.2 sebelumnya membuat
+       kursor tertinggal ~5–8 frame (80–130 ms) di belakang pointer asli —
+       itu sumber utama rasa "delay" saat hover. 0.55 hampir menempel tanpa
+       kehilangan kehalusan gerak. */
     const loop = () => {
-      cx = lerp(cx, mx, 0.2);
-      cy = lerp(cy, my, 0.2);
-      cursor.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
-      if (Math.abs(mx - cx) > 0.05 || Math.abs(my - cy) > 0.05) {
+      cx = lerp(cx, mx, 0.55);
+      cy = lerp(cy, my, 0.55);
+      cursor.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+      if (Math.abs(mx - cx) > 0.2 || Math.abs(my - cy) > 0.2) {
         rafId = requestAnimationFrame(loop);
       } else {
         rafId = null;
@@ -182,17 +190,87 @@
       { passive: true }
     );
 
-    const hoverable = (el) => el && el.closest && el.closest("a, button, .pcard__frame, .slist__item");
+    /* target yang dianggap "bisa diapa-apakan" */
+    const TARGETS = [
+      "a",
+      "button",
+      "input",
+      "textarea",
+      "select",
+      "summary",
+      "[role='button']",
+      ".pcard__frame",
+      ".pcard__arrow",
+      ".slist__item",
+      ".scard",
+      ".ocard",
+      ".about__frame",
+      ".ritem",
+      ".pill",
+      ".clink__a",
+    ].join(",");
 
-    document.addEventListener("pointerover", (e) => {
-      if (hoverable(e.target)) document.body.classList.add("is-hover");
+    const TEXTY = "p, li, h1, h2, h3, h4, span.lede, .about__text, .ritem__title";
+
+    const setState = (on, cls) => document.body.classList.toggle(cls, on);
+
+    const sync = (target) => {
+      /* target kosong / body / html = tidak ada apa pun di bawah pointer */
+      const bare =
+        !target ||
+        target === document.body ||
+        target === document.documentElement ||
+        (target.nodeType === 1 && (target.tagName === "BODY" || target.tagName === "HTML"));
+      const el = !bare && target.closest ? target.closest(TARGETS) : null;
+      setState(!!el, "is-hover");
+
+      /* di atas teks saja (bukan di dalam target interaktif) */
+      const inText = !el && target && target.closest ? !!target.closest(TEXTY) : false;
+      setState(inText, "is-text");
+    };
+
+    document.addEventListener("pointerover", (e) => sync(e.target), { passive: true });
+    /* Jaring pengaman: `pointerout` tidak selalu datang (elemen dihapus,
+       dipindah animasi, atau pointer keluar jendela) sehingga hover bisa
+       "menempel". Dulu `sync()` dipanggil di SETIAP `pointermove`, dan tiap
+       panggilan menjalankan beberapa `closest()` yang memicu pembacaan layout
+       — hasilnya hover terasa tertinggal. Sekarang hanya diproses kalau
+       elemen di bawah pointer benar-benar BERUBAH. */
+    let lastTarget = null;
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        const t = e.target;
+        if (t === lastTarget) return;
+        lastTarget = t;
+        sync(t);
+      },
+      { passive: true }
+    );
+    document.addEventListener(
+      "pointerout",
+      (e) => {
+        /* hanya perbarui kalau benar-benar keluar dari elemen (bukan pindah
+           ke anaknya), supaya state tidak berkedip saat melintasi teks */
+        if (e.relatedTarget && e.target.contains && e.target.contains(e.relatedTarget)) return;
+        lastTarget = e.relatedTarget;
+        sync(e.relatedTarget);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener("pointerdown", () => setState(true, "is-press"), { passive: true });
+    window.addEventListener("pointerup", () => setState(false, "is-press"), { passive: true });
+    window.addEventListener("blur", () => {
+      setState(false, "is-press");
+      setState(false, "is-hover");
     });
-    document.addEventListener("pointerout", (e) => {
-      const from = hoverable(e.target);
-      if (!from) return;
-      if (hoverable(e.relatedTarget) === from) return;
-      document.body.classList.remove("is-hover");
+    document.addEventListener("pointerleave", () => {
+      setState(false, "is-hover");
+      setState(false, "is-text");
     });
+
+    kick();
   }
 
   /* ==========================================================

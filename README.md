@@ -78,7 +78,9 @@ sudah di cache. Sekarang:
 - Nama besar **WAHYU** (kiri) dan **PRATOMO** (kanan), otomatis mengisi lebar
   layar, dengan animasi masuk + parallax mouse/scroll.
 - Deskripsi singkat, `↓ SCROLL, GENTLY`, tombol `LIHAT PROYEK →`.
-- Kursor kustom cincin + titik.
+- Kursor kustom **cincin + titik**. Cincin 30px dengan garis tipis; saat pointer
+  di atas elemen interaktif cincin membesar ke **52px**, latarnya berisi biru
+  tipis, dan garisnya menyala biru. Titik biru 4px tetap di tengah.
 
 > Tab biru vertikal `W. / ELEKTRONIKA` sudah dihapus. Semua bagian sekarang
 > memakai padding kiri-kanan `var(--pad)` yang sama, jadi kolom kiri dan kanan
@@ -420,6 +422,23 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
   paling awal di `<body>`, bukan setelah `load`. Lihat bagian "Urutan masuk
   website" untuk alasannya (animasi yang dulu kadang tidak terlihat pada
   kunjungan pertama).
+- **Kursor kustom = cincin + titik.** Cincin 30px bergaris tipis, membesar ke
+  52px dengan latar biru tipis saat di atas elemen interaktif
+  (`body.is-hover`). Titik biru 4px tetap di tengah.
+- **Satu pola hover.** Semua elemen interaktif memakai durasi dan kurva yang
+  sama, yaitu `--hov: 0.18s` + `--hov-ease`, **tanpa `transition-delay`**.
+  Sebelumnya tiap elemen punya durasi berbeda (0.25s–0.55s) dan beberapa memakai
+  delay, sehingga satu kali hover terasa seperti dua efek yang datang
+  bergantian. Hover yang dipakai hanya perubahan **satu bidang**:
+  - tombol & nav: `background`/`color` + sedikit angkat/garis bawah
+  - baris legenda skill: hanya `background`
+  - kartu skill 3D: angkat + bayangan
+  Detail angka ada di tabel "Catatan teknis" bagian hover.
+- **State kursor** dijaga `sync()` di `js/main.js`. Selain `pointerover`/
+  `pointerout`, `sync()` juga dipanggil pada setiap `pointermove` sebagai jaring
+  pengaman: `pointerout` tidak selalu datang (pointer keluar jendela, atau
+  elemen dipindah animasi), sehingga hover bisa "menempel" padahal pointer sudah
+  di area kosong. Yang disimpan hanya `is-hover`, `is-press`, dan `is-text`.
 - Nama Beranda naik dengan `nameReveal` (delay `0.05s`, baris 2 `0.19s`),
   lalu tombol/deskripsi menyusul di `0.5s` dan `SCROLL, GENTLY` di `0.62s`.
 - Kartu project memakai `position: sticky` dengan offset `--stick` + `--i ×
@@ -484,7 +503,8 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
 - `prefers-reduced-motion`: animasi masuk & kursor dimatikan (nama langsung
   tampil karena `js-entrance` tidak dipasang), panggung skill tidak dipin dan
   semua kartu langsung tampil 3 × 3
-  (`--tx`/`--ty`/`--tz`/`--lift` = 0, `--sc` = 1, `--veil` = 0).
+  (`--tx`/`--ty`/`--tz`/`--lift` = 0, `--sc` = 1, `--veil` = 0). Kursor kustom
+  tidak dipasang, jadi `cursor: auto` bawaan sistem yang dipakai.
 - Tidak ada lagi penantian aset: karena tidak ada layar loading, halaman tidak
   pernah menahan diri menunggu font/gambar. Animasi masuk nama berjalan
   seketika, sisa gambar tetap memakai `loading="lazy"`.
