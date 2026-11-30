@@ -135,6 +135,12 @@ body.is-hover .cursor__ring {
   backdrop-filter: blur(16px);
   box-shadow: 0 1px 0 rgba(237, 230, 220, 0.1);
 }
+/* ikut beranimasi masuk bersama Beranda (bukan tiba-tiba muncul) */
+html.js-entrance .head { animation: headIn 0.9s var(--ease-out) backwards; }
+@keyframes headIn {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
 
 .logo {
   justify-self: start;
@@ -249,8 +255,11 @@ body.is-hover .cursor__ring {
   text-transform: uppercase;
   color: var(--fg-dim);
   margin-bottom: clamp(26px, 5vh, 62px);
-  animation: fade 1s var(--ease) 0.15s backwards;
 }
+/* Hanya beranimasi kalau JS jalan (tanpa JS halaman tetap terbaca penuh) */
+html.js-entrance .home__meta { animation: fade 1s var(--ease) 0.15s backwards; }
+/* tombol dan deskripsi menyusul setelah nama mulai naik */
+html.js-entrance .home__foot { animation-delay: 0.5s; }
 .home__meta span:nth-child(1) { justify-self: start; }
 .home__meta span:nth-child(2) { justify-self: center; }
 .home__meta span:nth-child(3) { justify-self: end; }
@@ -283,11 +292,20 @@ body.is-hover .cursor__ring {
   will-change: transform, opacity;
 }
 
-/* masuk hanya setelah loading selesai — nama naik tepat setelah kilat petir padam */
-body.is-loaded .name__inner {
-  animation: nameReveal 1.25s var(--ease-out) 0.3s backwards;
+/* masuk: nama terangkat dari balik garis.
+   Dipicu langsung oleh kelas `js-entrance` yang dipasang skrip kecil di
+   awal <body> — TIDAK menunggu font, gambar, atau event `load`. Ini yang
+   membuat animasinya selalu terlihat, termasuk pada kunjungan pertama
+   saat cache masih kosong. Kalau menunggu `load`, browser sudah sempat
+   melukis nama dalam keadaan diam sehingga animasinya bisa terlewat.
+
+   `animation-fill-mode: backwards` WAJIB ada: dengan begitu elemen sudah
+   memakai keadaan awal animasi (tersembunyi) selama jeda, jadi tidak ada
+   kedipan "muncul dulu baru beranimasi". */
+html.js-entrance .name__inner {
+  animation: nameReveal 1.25s var(--ease-out) 0.05s backwards;
 }
-body.is-loaded .name__line--second .name__inner { animation-delay: 0.44s; }
+html.js-entrance .name__line--second .name__inner { animation-delay: 0.19s; }
 
 /* masuk: terangkat dari balik garis + sedikit miring, lalu tegak */
 @keyframes nameReveal {
@@ -330,6 +348,7 @@ body.is-loaded .name__line--second .name__inner { animation-delay: 0.44s; }
   color: var(--fg-dim);
   transition: color 0.3s;
 }
+html.js-entrance .scroll-cue { animation: fade 0.9s var(--ease) 0.62s backwards; }
 .scroll-cue span {
   display: inline-block;
   animation: bob 2.4s var(--ease) infinite;
@@ -377,6 +396,11 @@ body.is-loaded .name__line--second .name__inner { animation-delay: 0.44s; }
   opacity: 1;
   transform: none;
 }
+/* Pengaman: kalau JS gagal/terblokir, IntersectionObserver tidak pernah
+   memasang `.is-in` dan bagian-bagian ini akan tetap tak terlihat.
+   Karena `.reveal` hanya disembunyikan ketika JS aktif, tanpa JS semuanya
+   langsung tampil normal. */
+html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
 
 /* ============================================================
    LATAR — satu warna untuk seluruh halaman

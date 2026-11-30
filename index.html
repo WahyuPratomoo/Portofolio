@@ -18,11 +18,17 @@
 
 <body>
 
-  <!-- kursor kustom: cincin + titik -->
-  <div class="cursor" id="cursor" aria-hidden="true">
-    <span class="cursor__ring"></span>
-    <span class="cursor__dot"></span>
-  </div>
+  <!-- Penanda animasi masuk. Skrip ini SENGAJA diletakkan paling awal di
+       <body> (bukan di akhir) supaya kelas `js-entrance` sudah terpasang
+       sebelum pelukisan pertama: nama langsung beranimasi dari keadaan
+       tersembunyi. Tanpa ini, pada kunjungan pertama browser sempat
+       menggambar nama dalam keadaan diam lebih dulu, sehingga animasinya
+       kadang tidak terlihat dan baru muncul setelah refresh. -->
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("js-entrance");
+    }
+  </script>
 
   <!-- simbol petir -->
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -39,7 +45,7 @@
     </a>
 
     <nav class="head__nav" aria-label="Navigasi utama">
-      <a href="#beranda">HOME</a>
+      <a href="#beranda">BERANDA</a>
       <a href="#about">ABOUT</a>
       <a href="#kuliah">CLASS</a>
       <a href="#project">PROJECT</a>

@@ -6,7 +6,7 @@ Dibangun **bertahap**. Saat ini **Tahap 1–7: Beranda + About + Mata Kuliah + P
 
 | Tahap | Bagian | Status |
 | --- | --- | --- |
-| 1 | **Beranda** (loading petir + nama + header) | ✅ selesai |
+| 1 | **Beranda** (animasi masuk nama + header) | ✅ selesai |
 | 2 | **About** (foto + profil ringkas) | ✅ selesai |
 | 3 | **Mata Kuliah** (roadmap scroll-driven + 11 mata kuliah) | ✅ selesai |
 | 4 | **Project** (kartu bertumpuk + galeri foto) | ✅ selesai |
@@ -23,9 +23,9 @@ Buka `index.html` langsung di browser (double-click).
 ## Struktur
 
 ```
-index.html              Loading, header, Beranda, About, Mata Kuliah, Project, Skill, Organisasi, Contact, lightbox
-css/style.css           Tema, layout, animasi loading, about, roadmap mata kuliah, project, skill, organisasi, contact, responsif
-js/main.js              Urutan loading, kursor, auto-fit nama,
+index.html              Header, Beranda, About, Mata Kuliah, Project, Skill, Organisasi, Contact, lightbox
+css/style.css           Tema, layout, animasi masuk Beranda, about, roadmap mata kuliah, project, skill, organisasi, contact, responsif
+js/main.js              Animasi masuk, kursor, auto-fit nama,
                         parallax, animasi masuk antar bagian, nav aktif,
                         gambar roadmap mata kuliah (garis + 11 titik),
                         galeri + lightbox,
@@ -38,14 +38,34 @@ assets/org/<slug>/         Foto tiap organisasi (01.jpg, 02.jpg, ...)
 
 ## Urutan masuk website
 
-1. **Langsung ke Beranda** — tidak ada layar loading. Halaman tampil begitu
-   dibuka, tanpa overlay penutup dan tanpa jeda tunggu.
-2. `WAHYU` dan `PRATOMO` terangkat dari balik garis (animasi `nameReveal`,
-   baris kedua menyusul 0.44s kemudian).
-3. Bagian lain muncul saat masuk viewport lewat `.reveal` + `IntersectionObserver`.
+**Tidak ada layar loading.** Halaman langsung terbuka dan langsung bisa dipakai;
+yang tersisa hanya animasi masuk Beranda:
 
-Animasi masuk nama tetap dipertahankan supaya pembukaan terasa halus, tetapi
-totalnya hanya ±1,7 detik dan tidak menghalangi pembacaan konten.
+1. **Beranda tampil seketika.** `WAHYU` dan `PRATOMO` terangkat dari balik
+   garis (baris kedua menyusul ~0,14 detik kemudian).
+2. Menyusul halus: baris meta atas, lalu tombol + deskripsi, lalu `SCROLL,
+   GENTLY`. Header ikut turun pelan dari atas.
+3. Bagian lain (About, Class, Project, Skill, Organization, Contact) beranimasi
+   masuk saat masuk viewport (`IntersectionObserver`).
+
+**Animasi masuk dijamin terlihat, termasuk pada kunjungan pertama.** Ini
+masalah nyata pada versi yang memakai loader: animasinya baru dipicu setelah
+event `load`, sehingga pada kunjungan pertama (cache kosong, font/gambar
+belum siap) browser sudah sempat menggambar nama dalam keadaan diam lebih
+dulu — animasinya terlewat, dan baru terlihat setelah refresh ketika semuanya
+sudah di cache. Sekarang:
+
+- Skrip kecil di **awal `<body>`** memasang kelas `js-entrance` pada `<html>`
+  **sebelum pelukisan pertama**, jadi nama sudah beranimasi dari keadaan
+  tersembunyi (`animation-fill-mode: backwards`). Tidak ada kedipan "muncul
+  dulu, baru beranimasi".
+- Tidak ada penantian font, gambar, atau `load` sama sekali.
+- Kalau JS mati/terblokir, `js-entrance` tidak terpasang dan halaman tampil
+  normal tanpa animasi — tidak ada nama atau bagian yang tertinggal tak
+  terlihat.
+- Pada `prefers-reduced-motion: reduce`, `js-entrance` tidak dipasang sama
+  sekali sehingga nama langsung tampil diam.
+
 
 ## Isi Beranda
 
@@ -393,15 +413,15 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
 
 ## Catatan teknis
 
-- **Layar loading sudah dihapus total.** Tidak ada `.loader`, lima petir,
-  kilat, gelombang, maupun percikan. `index.html` tidak lagi memuat elemen
-  loader, `body` tidak lagi diberi kelas `is-loading`, dan tidak ada `overflow:
-  hidden` yang mengunci gulir saat halaman dibuka.
-- `js/main.js` langsung menambahkan `is-loaded` di awal, lalu memanggil
-  `afterEntrance()` dan `fitName()`. Fungsi `whenReady()` dan `discharge()`
-  ikut dihapus karena tidak ada lagi yang perlu ditunggu.
-- Nama Beranda tetap naik lewat `body.is-loaded .name__inner`
-  (`nameReveal`, delay `0.3s`, baris 2 `0.44s`), jadi tidak ada jeda kosong.
+- **Tidak ada layar loading.** Seluruh blok `.loader*` (markup, CSS, dan
+  `discharge()`/`whenReady()` di `js/main.js`) sudah dihapus; `html.is-loading`
+  juga hilang sehingga halaman tidak lagi dikunci `overflow: hidden` di awal.
+- **Animasi masuk Beranda** dipicu kelas `js-entrance` yang dipasang skrip
+  paling awal di `<body>`, bukan setelah `load`. Lihat bagian "Urutan masuk
+  website" untuk alasannya (animasi yang dulu kadang tidak terlihat pada
+  kunjungan pertama).
+- Nama Beranda naik dengan `nameReveal` (delay `0.05s`, baris 2 `0.19s`),
+  lalu tombol/deskripsi menyusul di `0.5s` dan `SCROLL, GENTLY` di `0.62s`.
 - Kartu project memakai `position: sticky` dengan offset `--stick` + `--i ×
   --tabh`, jadi tiap kartu berhenti berurutan dan tab lama tetap terlihat.
 - `padding-bottom` `.pstack` hanya disisakan sedikit di layar kecil
@@ -461,13 +481,13 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
 - Lebar dek dibatasi juga oleh tinggi layar — desktop
   `calc((100svh − 210px) × 0.75)`, tablet `calc((100svh − 240px) × 0.78)` —
   jadi pada jendela lebar-tapi-pendek seluruh 3 × 3 tetap muat saat dipin.
-- `prefers-reduced-motion`: loading langsung ke akhir, animasi & kursor
-  dimatikan, panggung skill tidak dipin dan semua kartu langsung tampil 3 × 3
+- `prefers-reduced-motion`: animasi masuk & kursor dimatikan (nama langsung
+  tampil karena `js-entrance` tidak dipasang), panggung skill tidak dipin dan
+  semua kartu langsung tampil 3 × 3
   (`--tx`/`--ty`/`--tz`/`--lift` = 0, `--sc` = 1, `--veil` = 0).
-- Loader menunggu `document.fonts.ready`, event `load`, dan foto About — **bukan**
-  foto project (semuanya `loading="lazy"`, jadi event load-nya tidak akan pernah
-  datang saat halaman baru dibuka). Batas tunggu 2.2s lalu sisanya maksimal
-  1.6s, plus jaring pengaman 2.2s: loader tidak mungkin menggantung.
+- Tidak ada lagi penantian aset: karena tidak ada layar loading, halaman tidak
+  pernah menahan diri menunggu font/gambar. Animasi masuk nama berjalan
+  seketika, sisa gambar tetap memakai `loading="lazy"`.
 - Roadmap mata kuliah digambar di `js/main.js` (bagian 8b). SVG memakai
   `viewBox` seukuran panggung (`.roadmap__stage`) dalam **piksel**, jadi tidak ada
   pelar skala: tebal garis dan ukuran kepala garis tetap seperti di CSS.

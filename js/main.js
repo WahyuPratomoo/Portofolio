@@ -1,6 +1,7 @@
 /* ============================================================
    WAHYU PRATOMO — TAHAP 1: BERANDA
-   Urutan: loading (5 petir -> 1 -> 2 + Wahyu/Pratomo) -> Beranda.
+   Tidak ada layar loading. Halaman langsung tampil, lalu Beranda
+   beranimasi masuk sendiri (lihat `js-entrance` di <head> + `afterEntrance()`).
    ============================================================ */
 (() => {
   "use strict";
@@ -27,10 +28,6 @@
     }
     return peak * (a / 2 + (k - a));
   };
-
-  document.documentElement.classList.remove("is-loading");
-  document.body.classList.remove("is-loading");
-  document.body.classList.add("is-loaded");
 
   /* ==========================================================
      1. AUTO-FIT NAMA: baris terpanjang mengisi lebar layar
@@ -199,15 +196,16 @@
   }
 
   /* ==========================================================
-     4. LOADING
-     Empat tugasnya:
-       a. tanda proses aktif  -> lima petir menyala bertahap 1..5
-       b. menutupi tata letak yang belum siap (overlay penuh)
-       c. menunggu aset penting (font, CSS, gambar utama) siap
-       d. mengalihkan perhatian sebentar, lalu menyerahkan layar
-     Serah-terimanya bukan "terbang ke nama": kelima petir menyatu,
-     lalu petir tunggal melepas SENGATAN LISTRIK (kilat penuh layar,
-     gelombang, percikan) dan Beranda muncul di baliknya.
+     4. ANIMASI MASUK BERANDA (tanpa layar loading)
+     Halaman langsung tampil. Yang menjaga animasi masuk SELALU
+     terlihat ada dua hal:
+       a. <head>/awal <body> memasang `js-entrance` SEBELUM pelukisan
+          pertama, jadi nama sudah beranimasi dari keadaan tersembunyi
+          (tidak sempat tergambar diam lebih dulu seperti saat dulu
+          menunggu font/gambar/event load — itulah sebabnya animasi
+          kadang tidak terlihat pada kunjungan pertama).
+       b. `afterEntrance()` dijalankan segera di sini — tanpa menunggu
+          aset — supaya parallax baru aktif setelah nama selesai naik.
      ========================================================== */
 
   /* parallax baru hidup setelah animasi masuk nama selesai */
@@ -231,15 +229,15 @@
         { once: true }
       );
     });
+    // jaring pengaman: kalau `animationend` tidak datang (mis. tab
+    // disembunyikan, atau animasi dimatikan sistem), tetap lanjut
     setTimeout(() => {
       entranceDone = true;
       kick();
     }, 1800);
   };
 
-  /* Halaman langsung siap dipakai — tidak ada layar loading. */
   afterEntrance();
-  fitName();
 
   /* ==========================================================
      5. ANIMASI MASUK ANTAR BAGIAN
