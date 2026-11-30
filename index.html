@@ -16,50 +16,12 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 
-<body class="is-loading">
+<body>
 
   <!-- kursor kustom: cincin + titik -->
   <div class="cursor" id="cursor" aria-hidden="true">
     <span class="cursor__ring"></span>
     <span class="cursor__dot"></span>
-  </div>
-
-  <!-- ============ LOADING ============ -->
-  <!-- penutup tata letak sampai aset siap. Progresnya dibaca dari lima
-       petir yang menyala bertahap 1 -> 5 (tanpa meter maupun teks),
-       lalu kelimanya menyatu dan melepaskan sengatan listrik ke Beranda. -->
-  <div class="loader" id="loader" role="status" aria-label="Memuat halaman">
-    <div class="loader__bg"></div>
-    <span class="loader__flash" aria-hidden="true"></span>
-
-    <div class="loader__scene">
-      <div class="loader__row">
-        <span class="loader__slot" style="--d:-72px"><svg class="bolt loader__bolt" viewBox="0 0 24 24">
-            <use href="#bolt" />
-          </svg></span>
-        <span class="loader__slot" style="--d:-36px"><svg class="bolt loader__bolt" viewBox="0 0 24 24">
-            <use href="#bolt" />
-          </svg></span>
-        <span class="loader__slot" style="--d:0px"><svg class="bolt loader__bolt" viewBox="0 0 24 24">
-            <use href="#bolt" />
-          </svg></span>
-        <span class="loader__slot" style="--d:36px"><svg class="bolt loader__bolt" viewBox="0 0 24 24">
-            <use href="#bolt" />
-          </svg></span>
-        <span class="loader__slot" style="--d:72px"><svg class="bolt loader__bolt" viewBox="0 0 24 24">
-            <use href="#bolt" />
-          </svg></span>
-      </div>
-
-      <div class="loader__mark" aria-hidden="true">
-        <svg class="bolt loader__solo" viewBox="0 0 24 24">
-          <use href="#bolt" />
-        </svg>
-      </div>
-
-      <span class="loader__flare" aria-hidden="true"></span>
-      <span class="loader__arcs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-    </div>
   </div>
 
   <!-- simbol petir -->
@@ -77,7 +39,7 @@
     </a>
 
     <nav class="head__nav" aria-label="Navigasi utama">
-      <a href="#beranda">BERANDA</a>
+      <a href="#beranda">HOME</a>
       <a href="#about">ABOUT</a>
       <a href="#kuliah">CLASS</a>
       <a href="#project">PROJECT</a>

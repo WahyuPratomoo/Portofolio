@@ -28,8 +28,9 @@
     return peak * (a / 2 + (k - a));
   };
 
-  const loader = document.getElementById("loader");
-  document.documentElement.classList.add("is-loading");
+  document.documentElement.classList.remove("is-loading");
+  document.body.classList.remove("is-loading");
+  document.body.classList.add("is-loaded");
 
   /* ==========================================================
      1. AUTO-FIT NAMA: baris terpanjang mengisi lebar layar
@@ -236,116 +237,9 @@
     }, 1800);
   };
 
-  /* sengatan listrik: pemicu serah-terima, bukan elemen yang terbang */
-  let discharged = false;
-  const discharge = () => {
-    if (discharged) return;
-    discharged = true;
-
-    document.documentElement.classList.remove("is-loading");
-    document.body.classList.remove("is-loading");
-    document.body.classList.add("is-loaded");
-
-    if (loader) {
-      loader.classList.add("is-shock");
-      setTimeout(() => {
-        if (loader) loader.classList.add("is-done");
-      }, 680);
-      setTimeout(() => {
-        if (loader) loader.remove();
-      }, 1050);
-    }
-
-    afterEntrance();
-    fitName();
-  };
-
-  /* aset penting: font + gambar yang belum selesai + event load dokumen
-     (event load sudah mencakup CSS/font/gambar utama).
-     Batas tunggu dibuat pendek (maks 3.4s) supaya pengunjung tidak bosan
-     kalau jaringan lambat — sisa gambar tetap dimuat dengan lazy loading. */
-  const whenReady = (cb) => {
-    const checks = [];
-
-    if (document.fonts && document.fonts.ready) {
-      checks.push(document.fonts.ready.catch(() => {}));
-    }
-
-    if (document.readyState !== "complete") {
-      checks.push(
-        new Promise((res) => {
-          window.addEventListener("load", res, { once: true });
-          setTimeout(res, 3200);
-        })
-      );
-    }
-
-    /* gambar yang langsung terlihat saat halaman dibuka: hanya foto About.
-       Foto proyek di bawah sengaja lazy-load, jadi jangan ditunggu —
-       kalau ditunggu, event load-nya tidak pernah datang di layar awal. */
-    const hero = Array.from(document.querySelectorAll(".about__frame img")).filter(
-      (img) => img.loading !== "lazy" && !img.complete
-    );
-    if (hero.length) {
-      checks.push(
-        Promise.all(
-          hero.map(
-            (img) =>
-              new Promise((res) => {
-                img.addEventListener("load", res, { once: true });
-                img.addEventListener("error", res, { once: true });
-              })
-          )
-        )
-      );
-    }
-
-    // selesai ketika semua siap ATAU batas waktu tercapai — tidak pernah menggantung
-    Promise.race([
-      Promise.all(checks).catch(() => {}),
-      new Promise((res) => setTimeout(res, 2200)),
-    ]).then(cb, cb);
-  };
-
-  if (!loader) {
-    document.documentElement.classList.remove("is-loading");
-    document.body.classList.remove("is-loading");
-    document.body.classList.add("is-loaded");
-    afterEntrance();
-  } else if (prefersReduce()) {
-    // hormati preferensi: langsung ke akhir, tanpa koreografi panjang
-    loader.classList.add("is-converge");
-    discharge();
-  } else {
-    // lima petir menyala bertahap, TEPAT 1 detik per petir, mulai detik ke-1
-    // (CSS delay 1000/2000/3000/4000/5000 ms) + durasi muncul 450 ms
-    const T_BOLTS = 5450;
-    // berdenyut sebentar setelah kelima petir menyala — beri waktu menghitung
-    const T_PULSE = 900;
-    // kelimanya menyatu jadi satu petir
-    const T_CONVERGE = 520;
-    // jeda singkat supaya petir tunggal terlihat "terisi" sebelum melepas
-    const T_CHARGE = 320;
-
-    // aset mulai dicek sejak awal, paralel dengan koreografi petir —
-    // jadi saat petir siap, biasanya tidak ada sisa tunggu
-    const ready = new Promise((res) => whenReady(res));
-
-    setTimeout(() => {
-      if (loader) loader.classList.add("is-converge");
-    }, T_BOLTS + T_PULSE);
-
-    const T_SHOCK = T_BOLTS + T_PULSE + T_CONVERGE + T_CHARGE;
-    setTimeout(() => {
-      if (!loader) return;
-      // tunggu aset, tapi maksimal 1,6s lagi supaya tidak menggantung
-      Promise.race([ready, new Promise((r) => setTimeout(r, 1600))]).then(discharge);
-    }, T_SHOCK);
-    // jaring pengaman terakhir
-    setTimeout(() => {
-      if (loader && !discharged) discharge();
-    }, T_SHOCK + 2200);
-  }
+  /* Halaman langsung siap dipakai — tidak ada layar loading. */
+  afterEntrance();
+  fitName();
 
   /* ==========================================================
      5. ANIMASI MASUK ANTAR BAGIAN

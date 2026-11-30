@@ -38,25 +38,14 @@ assets/org/<slug>/         Foto tiap organisasi (01.jpg, 02.jpg, ...)
 
 ## Urutan masuk website
 
-1. **Loading** — layar penuh menutupi tata letak yang belum siap. Lima petir
-   putih menyala **bertahap dari 1 sampai 5** sebagai satu-satunya penunjuk
-   proses (tanpa meter maupun teks tambahan).
-2. Kelima petir **menyatu jadi satu** petir besar di tengah, lalu berdenyut
-   seperti sedang mengisi daya.
-3. Petir tunggal itu **melepas sengatan listrik**: kilat memenuhi layar,
-   gelombang melingkar menyebar, dan percikan menjalar keluar.
-4. Di balik kilatan itu **Beranda** muncul — `WAHYU` dan `PRATOMO` terangkat
-   dari balik garis.
+1. **Langsung ke Beranda** — tidak ada layar loading. Halaman tampil begitu
+   dibuka, tanpa overlay penutup dan tanpa jeda tunggu.
+2. `WAHYU` dan `PRATOMO` terangkat dari balik garis (animasi `nameReveal`,
+   baris kedua menyusul 0.44s kemudian).
+3. Bagian lain muncul saat masuk viewport lewat `.reveal` + `IntersectionObserver`.
 
-Perpindahannya terasa seperti **sambaran listrik**, bukan layar yang tiba-tiba
-hilang. Tidak ada elemen loading yang "terbang" ke nama atau logo.
-
-Loader juga menunggu aset penting (font, CSS, event `load`, foto About) dengan
-batas tunggu pendek, supaya halaman tidak dibuka setengah jadi — tapi tidak
-menggantung kalau jaringan lambat.
-
-Total urutan ±2,5–3 detik (cukup untuk memberi sinyal proses tanpa membuat
-pengunjung bosan).
+Animasi masuk nama tetap dipertahankan supaya pembukaan terasa halus, tetapi
+totalnya hanya ±1,7 detik dan tidak menghalangi pembacaan konten.
 
 ## Isi Beranda
 
@@ -404,21 +393,15 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
 
 ## Catatan teknis
 
-- Petir memakai `currentColor` (putih sesuai tema), tanpa gradient.
-- Petir menyala bergantian lewat `animation-delay` per slot
-  (`.loader__slot:nth-child(n)`) — inilah satu-satunya penunjuk progres —
-  lalu menyatu ke `.loader__mark` (satu petir besar, tanpa monogram).
-- Serah-terima diatur di `js/main.js`: `discharge()` menambahkan `is-shock`,
-  yang menjalankan kilat penuh layar (`.loader__flash`), gelombang
-  (`.loader__flare` + dua cincin), dan percikan (`.loader__arcs`). Latar
-  memudar di tengah kilatan, nama Beranda naik di baliknya.
-- Tidak ada lagi animasi "terbang ke logo": `.logo__bolt` dan `is-landed`
-  sudah dihapus, jadi logo header hanya teks.
-- Layar loading kini **hanya berisi lima petir** — tulisan proses dan meter
-  sudah dihapus, jadi grid loader satu baris penuh dan petir berada tepat di
-  tengah layar.
-- Nama Beranda naik berbarengan dengan kilatan (delay `0.3s`, baris 2
-  `0.44s`), jadi tidak ada jeda kosong di antara kedua fase.
+- **Layar loading sudah dihapus total.** Tidak ada `.loader`, lima petir,
+  kilat, gelombang, maupun percikan. `index.html` tidak lagi memuat elemen
+  loader, `body` tidak lagi diberi kelas `is-loading`, dan tidak ada `overflow:
+  hidden` yang mengunci gulir saat halaman dibuka.
+- `js/main.js` langsung menambahkan `is-loaded` di awal, lalu memanggil
+  `afterEntrance()` dan `fitName()`. Fungsi `whenReady()` dan `discharge()`
+  ikut dihapus karena tidak ada lagi yang perlu ditunggu.
+- Nama Beranda tetap naik lewat `body.is-loaded .name__inner`
+  (`nameReveal`, delay `0.3s`, baris 2 `0.44s`), jadi tidak ada jeda kosong.
 - Kartu project memakai `position: sticky` dengan offset `--stick` + `--i ×
   --tabh`, jadi tiap kartu berhenti berurutan dan tab lama tetap terlihat.
 - `padding-bottom` `.pstack` hanya disisakan sedikit di layar kecil
