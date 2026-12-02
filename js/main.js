@@ -1165,6 +1165,22 @@
 
     const pad2 = (n) => String(n).padStart(2, "0");
 
+    /* Tinggi label NYATA. Lebar label menentukan berapa baris judul yang
+       terpakai, jadi tinggi label tidak bisa ditebak dari ukuran font saja
+       (dugaan lama: "3 baris judul" → 94px, padahal di ponsel paling tinggi
+       hanya 58px). Lebar label disetel sementara lalu diukur hasilnya. */
+    const measureLabelH = (labelW) => {
+      let maxH = 0;
+      items.forEach((li) => {
+        li.style.setProperty("--label-w", Math.round(labelW) + "px");
+        const body = li.querySelector(".ritem__body");
+        if (!body) return;
+        const h = body.getBoundingClientRect().height;
+        if (h > maxH) maxH = h;
+      });
+      return Math.ceil(maxH);
+    };
+
     /* --- daftar mata kuliah dibuat dari array, urut sesuai data ---
        Hanya nama mata kuliah + semester (tanpa penjelasan). */
     const buildList = () => {
@@ -1207,14 +1223,141 @@
          LUAR belokan baris itu (baris ke kanan → label di atas garis,
          baris ke kiri → label di bawah garis) supaya tidak menabrak
          baris berikutnya.
-         --------------------------------------------------------------- */
-      const perRow = wide ? (W >= 1280 ? 3 : 2) : W >= 560 ? 2 : 1;
-      const rows = Math.ceil(steps.length / perRow);
 
-      /* tinggi panggung = jumlah BARIS × tinggi per baris (bukan per mata
-         kuliah, karena satu baris memuat beberapa mata kuliah).
-         Di-set sebelum mengukur H supaya panggungnya tidak perlu kosong. */
+         `perRow` TIDAK boleh dipatok dari lebar layar saja: dua label
+         berdampingan butuh lebar minimum supaya judulnya tidak saling
+         menimpa. Di 600px, dua kolom menyisakan segmen 127px padahal
+         label butuh ≥140px — hasilnya bertumpuk. Jadi `perRow` dipilih
+         dari lebar segmen yang benar-benar tersedia.
+         --------------------------------------------------------------- */
+      /* Margin ke tepi panggung: ruang ini menjadi tempat busur U menonjol,
+         jadi jangan terlalu tipis. */
+      const edge = wide ? 40 : 22;
+      /* lebar zig-zag diatur CSS (--roadmap-rope): 1 = selebar panggung */
+      const rope =
+        parseFloat(
+          getComputedStyle(roadmap).getPropertyValue("--roadmap-rope")
+        ) || 1;
+
+      const nodeW =
+        parseFloat(
+          getComputedStyle(roadmap).getPropertyValue("--roadmap-node")
+        ) || 44;
+      node = nodeW;
+
+      const swPx = parseFloat(
+        getComputedStyle(roadmap).getPropertyValue("--roadmap-stroke")
+      ) || 12;
+
+      /* lebar minimum satu kolom supaya judul + semester tetap terbaca
+         tanpa saling menimpa tetangganya. Nilai ini juga lantai `labelW`,
+         jadi segmen harus ≥ labelFloor + napas. */
+      const labelFloor = 140;
+      const segMin = labelFloor + 20;
+
+      /* ---------------------------------------------------------------
+         LEBAR LABEL per kolom.
+
+         PENTING: lebarnya harus dihitung dari panjang SEGMEN MENDATAR
+         yang sebenarnya (jarak antar titik), bukan dari lebar panggung.
+         Dulu rumusnya `(W - 2*edge) / perRow`, padahal jalur menyusut
+         lagi oleh padding busur U (pad = R + edge) dan tepi label. Di
+         lebar 768–1024 hasilnya terlalu lebar, sehingga dua label di
+         baris yang sama saling menimpa.
+
+         Karena R (radius busur) bergantung pada rowGap, dan rowGap
+         bergantung pada labelH, dan labelH bergantung pada labelW —
+         ketiganya dihitung berulang sampai nilainya stabil.
+
+         Jumlah kolom (`perRow`) dipilih dengan MENCOBA dari yang
+         terbanyak: kalau hasilnya segmen terlalu sempit untuk label,
+         turunkan satu kolom. Ini yang membuat 390–600px memakai satu
+         kolom (dua kolom di lebar itu membuat label 140px meluber ke
+         kolom sebelahnya), sementara 768px ke atas tetap dua/tiga kolom.
+         --------------------------------------------------------------- */
+      const solve = (perRowTry) => {
+        const rowsTry = Math.ceil(steps.length / perRowTry);
+        let lw = 200;
+        let lh = 60;
+        let gap = 0;
+        let rad = 0;
+        let right = 0;
+        let left = 0;
+        let segW = 0;
+
+        for (let iter = 0; iter < 3; iter++) {
+          /* 1. jarak baris dari tinggi label yang sedang dipakai */
+          const labelRoom = lh * 2 + 28;
+          const rowGapMinPx = labelRoom + nodeW + 24;
+          gap = wide
+            ? Math.max(rowGapMinPx, Math.min(vh * 0.42, (W - 2 * edge) / 2))
+            : rowGapMinPx;
+
+          /* 2. radius busur U: maksimum setengah jarak baris, dibatasi
+             seperempat lebar supaya baris mendatar tidak habis */
+          const rMax = Math.max(20, Math.min(gap / 2, (W - 2 * edge) / 4));
+          rad = rowsTry > 1 ? Math.min(gap / 2, rMax) : 0;
+
+          /* 3. tepi jalur: busur U menonjol ke luar, jadi butuh ruang
+             R + edge di tiap sisi agar tidak menyentuh tepi panggung */
+          const pad = rad > 0 ? rad + edge : edge;
+          right = W - pad;
+          left = Math.max(pad + nodeW / 2, W - pad - rope * (W - 2 * pad));
+
+          /* 4. panjang satu segmen mendatar = jarak antar titik */
+          segW = Math.abs(right - left) / Math.max(1, perRowTry);
+          const nextW = clamp(segW - 20, labelFloor, Math.max(labelFloor, W * 0.5));
+          const nextH = measureLabelH(nextW) || 60;
+          const stabil = Math.abs(nextW - lw) < 1 && Math.abs(nextH - lh) < 1;
+          lw = nextW;
+          lh = nextH;
+          if (stabil) break;
+        }
+        return { perRow: perRowTry, rows: rowsTry, labelW: lw, labelH: lh,
+                 rowGap: gap, R: rad, xR: right, xL: left, segW: segW };
+      };
+
+      /* kandidat terbanyak dulu; ambil yang segmennya cukup untuk label */
+      const perRowCap = wide ? (W >= 1280 ? 3 : 2) : 2;
+      let geo = null;
+      for (let p = perRowCap; p >= 1; p--) {
+        geo = solve(p);
+        if (geo.segW >= segMin) break;
+      }
+      if (!geo) geo = solve(1);
+
+      const perRow = geo.perRow;
+      const rows = geo.rows;
+      const labelW = geo.labelW;
+      const labelH = geo.labelH;
+      const rowGap = geo.rowGap;
+      const R = geo.R;
+      const xR = geo.xR;
+      const xL = geo.xL;
+
+      /* ---------------------------------------------------------------
+         TINGGI PANGGUNG dihitung dari KEBUTUHAN ISI, bukan dari tebakan
+         `vh × jumlah baris`.
+
+         Dulu tingginya `--roadmap-n × --roadmap-row-h` (di ponsel
+         46vh × 11 = 4271px) padahal jalurnya hanya butuh ±2800px. Sisa
+         1471px lalu dibagi rata oleh `y0 = (H - span) / 2`, sehingga
+         muncul 725px ruang kosong di atas baris pertama dan 746px di
+         bawah baris terakhir — itulah jarak menganga yang terlihat di
+         layar ponsel.
+         --------------------------------------------------------------- */
+      /* ruang atas/bawah panggung: tinggi label terluar + setengah
+         penanda + napas. Baris pertama & terakhir jadi benar-benar
+         menempel ke tepi panggung, tidak melayang di tengah. */
+      const labelRoom = labelH * 2 + 28;
+      const capPad = Math.ceil(labelH + nodeW / 2 + 28);
+
+      const stageH = rows > 1 ? capPad * 2 + rowGap * (rows - 1) : capPad * 2 + labelRoom;
+      /* tinggi panggung diserahkan ke CSS lewat variabel, jadi tidak ada
+         angka `vh` yang perlu ditebak di dua tempat */
       roadmap.style.setProperty("--roadmap-n", rows);
+      roadmap.style.setProperty("--roadmap-row-h", rowGap + "px");
+      roadmap.style.setProperty("--roadmap-stage-h", stageH + "px");
       const H = stage.clientHeight;
       if (!H) return;
 
@@ -1223,80 +1366,11 @@
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
 
-      const swPx = parseFloat(
-        getComputedStyle(roadmap).getPropertyValue("--roadmap-stroke")
-      ) || 12;
-      /* lebar zig-zag diatur CSS (--roadmap-rope): 1 = selebar panggung */
-      const rope =
-        parseFloat(
-          getComputedStyle(roadmap).getPropertyValue("--roadmap-rope")
-        ) || 1;
-
-      const topPad = wide ? Math.max(130, vh * 0.15) : 84;
-      const botPad = wide ? Math.max(180, vh * 0.2) : 130;
-
-      const nodeW =
-        parseFloat(
-          getComputedStyle(roadmap).getPropertyValue("--roadmap-node")
-        ) || 44;
-      node = nodeW;
-
       /* ---------------------------------------------------------------
          Baris mendatar bolak-balik kiri ↔ kanan; tiap baris memuat
          `perRow` mata kuliah (dihitung di atas sebelum mengukur H).
          --------------------------------------------------------------- */
-      /* Margin ke tepi panggung: ruang ini menjadi tempat busur U menonjol,
-         jadi jangan terlalu tipis. */
-      const edge = wide ? 40 : 22;
-      let xR = W - edge;
-      const leftLimit = edge;
-      let xL = Math.max(leftLimit + nodeW / 2 + 2, xR - rope * (xR - leftLimit));
-
-      let y0 = topPad;
-      const yLast = Math.max(y0 + 200, H - botPad);
-
-      /* tinggi baris efektif (kalau H bukan hasil hitungan pas) */
-      const gapY = rows > 1 ? (yLast - y0) / (rows - 1) : 0;
-
-      /* Radius belokan U. Busur U menonjol ke LUAR ujung baris, jadi butuh
-         ruang di kiri & kanan panggung. Jarak baris dibuat tepat 2×radius
-         supaya tidak ada sisa garis lurus vertikal di ujung (itulah yang
-         membuat sambungan tampak rapi, tanpa patahan).
-         Radius dipilih sebesar mungkin, tetapi tidak lebih dari 1/4 lebar
-         panggung — supaya baris mendatar tetap panjang dan tidak berubah
-         menjadi dua garis tegak yang berdempet. */
-      const gapWant = rows > 1 ? gapY : H;
-      /* Jarak baris harus cukup untuk dua label yang saling berhadapan
-         (label di bawah baris atas + label di atas baris bawah), jadi
-         diberi lantai; radius ikut menyesuaikan (R = rowGap/2). */
-      const nodePx = nodeW;
-      /* Ruang untuk dua label yang saling berhadapan (label di bawah baris
-         atas + label di atas baris bawah). Judul panjang bisa jadi 3 baris
-         (≈ 3 × 1.06 × fontSize) ditambah baris semester, jadi lantainya
-         diturunkan dari tinggi label sebenarnya — kalau kekecilan, judul
-         terpotong. */
-      const fontTitlePx = wide ? 26 : W >= 560 ? 24 : 20;
-      const labelBlockH = Math.ceil(fontTitlePx * 1.06 * 3 + 30);
-      /* dua label berhadapan + napas antar keduanya */
-      const labelRoom = labelBlockH * 2 + 28;
-      const rMax = Math.max(20, Math.min(H / 2, (W - 2 * edge) / 4));
-      const rowGapMin = labelRoom + nodePx + 24;
-      const R =
-        rows > 1
-          ? Math.max(rowGapMin / 2, Math.min(gapWant / 2, rMax))
-          : 0;
-      const rowGap = R * 2;
-      /* sisakan selebar radius di tiap sisi supaya busur U muat di panggung */
-      if (R > 0) {
-        const pad = Math.max(edge, R);
-        xR = W - pad;
-        xL = Math.max(pad + nodeW / 2, W - pad - rope * (W - 2 * pad));
-      }
-      if (rows > 1) {
-        /* jalur ditaruh di tengah panggung supaya sisa ruang seimbang */
-        const span = rowGap * (rows - 1);
-        y0 = Math.max(24, (H - span) / 2);
-      }
+      let y0 = capPad;
 
       /* titik tengah tiap segmen mendatar = posisi mata kuliah */
       const rowPoints = [];
@@ -1324,14 +1398,6 @@
            tidak, baris ke kiri mendapat seg negatif dan lebar label jatuh ke
            lantai minimum. */
         const seg = (xe - xs) / Math.max(1, n);
-        const colW = Math.abs(seg);
-        /* dua label boleh saling mendekat sampai 12px, jadi lebar label =
-           jarak titik ke titik tetangga dikurangi 12 */
-        const labelW = clamp(colW - 12, 140, Math.max(140, W * 0.5));
-        /* Tinggi label diambil dari tinggi blok yang sama dengan lantai jarak
-           baris, jadi pasti cukup untuk 3 baris judul + semester — tidak
-           terpotong oleh `overflow:hidden`. */
-        const labelH = labelBlockH;
         /* setengah lebar label: titik di ujung baris tidak boleh lebih dekat
            dari ini ke tepi panggung, kalau tidak labelnya terpotong */
         const margin = labelW / 2 + 8;
@@ -1354,11 +1420,11 @@
         rowInfoLocal.push({ y: y, xs: xs, xe: xe, points: pts });
       }
 
-      /* --- jalur SVG: baris mendatar + belokan U setengah lingkaran ---
+      /* --- jalur SVG: baris mendatar + belokan U setengah elips ---
          Tiap baris bergerak ke satu arah; di ujungnya garis berbelok 180°
-         (busur setengah lingkaran) lalu lanjut ke baris berikutnya dengan
-         arah berlawanan. Semua sambungan singgung, jadi tidak ada sudut
-         patah, dan garis tidak pernah keluar dari tepi panggung. */
+         lalu lanjut ke baris berikutnya dengan arah berlawanan. Semua
+         sambungan singgung, jadi tidak ada sudut patah, dan garis tidak
+         pernah keluar dari tepi panggung. */
       const f = (n) => Math.round(n * 100) / 100;
       const yOf = (r) => y0 + rowGap * r;
 
@@ -1371,20 +1437,27 @@
         dBase += ` L ${f(xe)} ${f(y)}`;
         if (r >= rows - 1) break;
 
-        /* belokan U: busur 180° dari (xe, y) ke (xe, y + 2·rc).
-           `sweep` menentukan sisi tonjolan: ke luar panggung tetap aman
-           karena rc ≤ setengah jarak baris. */
+        /* Belokan U: setengah ELIPS dari (xe, y) ke (xe, ny).
+           rx = R (seberapa jauh tonjolan ke luar), ry = dy/2 (setengah
+           jarak baris) sehingga busur selalu membentang TEPAT satu jarak
+           baris.
+
+           Kenapa elips, bukan lingkaran? Versi sebelumnya memakai
+           lingkaran ber-radius R lalu — ketika R lebih kecil dari dy/2 —
+           menyambungnya dengan garis lurus vertikal (`L`). Busur
+           lingkaran berakhir dengan arah MENDATAR, sedangkan garis
+           sambungnya TEGAK, jadi muncul sudut 90° yang terlihat sebagai
+           garis "patah" di layar ponsel (R kecil karena dibatasi lebar
+           panggung). Dengan elips yang tingginya pas satu jarak baris,
+           titik awal & akhir busur berada di puncak dan dasar elips —
+           arah garis di keduanya mendatar, sama dengan baris mendatar
+           yang menyambungnya. Tidak ada patahan, tidak perlu garis
+           sambung. */
         const ny = yOf(r + 1);
         const dy = Math.abs(ny - y);
-        const rc = Math.min(R, dy / 2);
         dBase +=
-          ` A ${f(rc)} ${f(rc)} 0 0 ${toRight ? 1 : 0} ` +
-          `${f(xe)} ${f(y + rc * 2)}`;
-        /* sisa tinggi (kalau rc lebih kecil dari setengah jarak baris)
-           ditempuh lurus turun, tetap di x ujung yang sama */
-        if (dy - rc * 2 > 0.5) {
-          dBase += ` L ${f(xe)} ${f(ny)}`;
-        }
+          ` A ${f(R)} ${f(dy / 2)} 0 0 ${toRight ? 1 : 0} ` +
+          `${f(xe)} ${f(ny)}`;
       }
 
       const d = dBase;

@@ -212,12 +212,20 @@ ditampilkan sebagai **nama + semester** — tanpa kartu penjelasan.
   label di atas garis, baris yang bergerak ke kiri → label di bawah garis. Jadi
   label tidak pernah menabrak baris berikutnya.
 - Lebar label dihitung per baris (`--label-w` = lebar kolom dikurangi napas)
-  supaya beberapa label dalam satu baris tidak bertabrakan; tingginya dibatasi
-  `--label-h` agar dua label yang berhadapan antar baris tetap berjarak.
-- Jumlah kolom per baris: **3** di desktop ≥1280px, **2** di desktop sempit dan
-  tablet, **1** di ponsel. Tinggi panggung = **jumlah baris** ×
-  `--roadmap-row-h` (`--roadmap-n` diisi JS dengan jumlah baris, bukan jumlah
-  mata kuliah) — 40vh desktop, 44vh tablet, 46vh ponsel.
+  supaya beberapa label dalam satu baris tidak bertabrakan; tingginya diukur
+  dari hasil render nyata (`measureLabelH()`), bukan ditebak dari ukuran font.
+- Jumlah kolom per baris dipilih **otomatis dari lebar segmen yang tersedia**,
+  bukan dipatok per breakpoint: JS mencoba 3 → 2 → 1 kolom dan memakai yang
+  segmennya masih ≥ `labelFloor + napas` (±160px). Di 390–600px hasilnya 1
+  kolom (dua kolom di lebar itu membuat label 140px meluber ke kolom
+  sebelahnya), 768px ke atas 2 kolom, ≥1280px 3 kolom.
+- **Tinggi panggung dihitung dari kebutuhan isi**, bukan `vh × jumlah baris`:
+  `--roadmap-stage-h` = `capPad × 2 + rowGap × (rows − 1)`, dan `rowGap`
+  sendiri = tinggi label berhadapan + penanda + napas. Dulu panggung dipatok
+  `46vh × 11 = 4271px` padahal jalurnya hanya butuh ±2100px, sehingga sisa
+  ±1470px terbagi rata menjadi 725px ruang kosong di atas baris pertama dan
+  746px di bawah baris terakhir — itu penyebab jarak menganga di ponsel.
+  Sekarang sisa ruang atas/bawah hanya ±90–110px (setinggi label terluar).
 - **Kecepatan gulir diselaraskan dengan titik**: satu sumbu `t` (0..1) dipakai
   bersama oleh `progressRaw()` dan tabel `lengthMap` (`mapLength()`). Semua
   baris dipetakan pada rentang yang sama — dari **baris pertama** sampai
@@ -296,18 +304,39 @@ tengah panggung, dan sebagai **legenda 3 × 3** di bawahnya.
 
 | No | Keterampilan (sesuai CV) | Warna kartu | Ringkasan |
 | --- | --- | --- | --- |
-| 01 | Skematik Rangkaian | `#8ea6ff` | Rancang & gambar skematik secara terstruktur |
-| 02 | Pemilihan Komponen | `#f2a65a` | Pilih komponen efisien, andal & hemat biaya |
-| 03 | Pemrograman Firmware | `#7fd7a8` | Tulis & unggah firmware mikrokontroler via Arduino IDE |
-| 04 | Troubleshooting | `#e8a5c8` | Identifikasi, analisis & atasi masalah rangkaian |
-| 05 | Menyolder | `#6ec8d8` | Solder presisi, koneksi kuat & sesuai standar |
-| 06 | Mendesain PCB | `#e2c96a` | Rancang tata letak sirkuit tercetak dengan DipTrace |
-| 07 | Kerjasama Tim | `#e88a8a` | Bekerja efektif dalam tim di setiap proyek |
-| 08 | Kepemimpinan | `#9ecb6a` | Koordinasi tim teknis secara terencana & tepat waktu |
-| 09 | Komunikasi | `#b79cf0` | Sampaikan ide & informasi jelas, terstruktur, efektif |
+| 1 | Skematik Rangkaian | `#8ea6ff` | Rancang & gambar skematik secara terstruktur |
+| 2 | Pemilihan Komponen | `#f2a65a` | Pilih komponen efisien, andal & hemat biaya |
+| 3 | Pemrograman Firmware | `#7fd7a8` | Tulis & unggah firmware mikrokontroler via Arduino IDE |
+| 4 | Troubleshooting | `#e8a5c8` | Identifikasi, analisis & atasi masalah rangkaian |
+| 5 | Menyolder | `#6ec8d8` | Solder presisi, koneksi kuat & sesuai standar |
+| 6 | Mendesain PCB | `#e2c96a` | Rancang tata letak sirkuit tercetak dengan DipTrace |
+| 7 | Kerjasama Tim | `#e88a8a` | Bekerja efektif dalam tim di setiap proyek |
+| 8 | Kepemimpinan | `#9ecb6a` | Koordinasi tim teknis secara terencana & tepat waktu |
+| 9 | Komunikasi | `#b79cf0` | Sampaikan ide & informasi jelas, terstruktur, efektif |
 
-- Kartu bergaya kartu arsip: sudut membulat, "crest" melengkung berisi ikon,
-  nomor, dan nama keterampilan. Warna aksennya berbeda tiap kartu.
+- **Kartu bergaya UNO asli**: bingkai **putih tebal** (latar `.scard__face`
+  putih, bidang warna aksen digambar `::before` dengan `inset: var(--frame)`),
+  lalu **oval putih berupa BIDANG PENUH** (bukan garis) dari
+  `.scard__crest::before`: `background: #fff`, `border-radius: 50%`,
+  `width: 115%` area dalam, `aspect-ratio: 1.10 / 1`, diputar **−20°**.
+  Karena lebih lebar dari kartu, **kedua ujung oval terpotong tepi kiri &
+  kanan** — persis kartu Uno aslinya; warna aksen hanya tersisa di keempat
+  sudut.
+- **Tengah kartu hanya logo keahlian**, bukan angka (angka besar `.scard__big`
+  sudah dihapus dari markup dan CSS). Angka hanya ada di **dua sudut
+  berlawanan**: kiri-atas (`.scard__num--tl`) dan salinan yang **diputar 180°**
+  di kanan-bawah (`.scard__num--br`). **Tidak ada teks apa pun** di dalam
+  kartu — nama & deskripsi skill ada di daftar **Keterangan** di bawah dek.
+- **Penomoran `1`–`9` tanpa nol di depan** (bukan `01`), konsisten di kartu
+  maupun di daftar keterangan.
+- Semua ukuran kartu diturunkan dari lebar kartu (`--cw`, ditulis JS):
+  `--num-size`, `--frame`, `--radius`, `--corner`. Jadi proporsi Uno tetap sama
+  dari 320px sampai 2560px dan tetap seimbang saat dek mengecil di jendela
+  pendek. Rasio kartu tetap **3 : 4** (`aspect-ratio`); kotak pembatas oval yang
+  terlihat terukur **100% lebar × 73–75% tinggi** kartu di semua lebar
+  (320–2560px).
+- Tidak ada lagi elemen kaki kartu (`.scard__foot` / `.scard__name` /
+  `.scard__note`) maupun aturan CSS-nya — kartu murni angka + logo.
 - **Animasi seperti video referensi**: sembilan kartu duduk pada satu **lingkaran
   3D (orbit)** di tengah panggung dan berputar. Sambil digulir, orbit berputar
   satu putaran penuh, lingkaran lalu **mengerut menjadi tumpukan rapi di tengah**,
@@ -340,9 +369,10 @@ variabel `--card-h`, `--deck-gap`, `--deck-h`, dan `--deck-offset` yang dulu
 dipakai untuk menyamakan tinggi daftar dengan dek. `measureSkill()` kini hanya
 menghitung `--pin-top` dan `travel`.
 
-Di dalam kartu, `.scard__foot` dan `.scard__note` tetap diberi tinggi minimum
-(`3.1em` / `2.6em`) supaya nama dan catatan di dasar kartu duduk sebaris walau
-catatannya satu atau dua baris.
+Karena kartu kini **tidak berisi teks** (hanya angka + logo), tidak ada lagi
+yang perlu disejajarkan di dalam kartu: `.scard__foot`, `.scard__name`, dan
+`.scard__note` beserta aturan tinggi minimumnya sudah dihapus. Nama dan
+deskripsi skill sepenuhnya ada di daftar **Keterangan**.
 
 ## Isi Organisasi
 
@@ -451,6 +481,11 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
   (maksimal 5 tingkat). Skala diterapkan pada `.pcard__win` dengan
   `transform-origin: top center`, jadi badan kartu mengecil ke tengah
   sementara tab berwarnanya tetap rapi di atas.
+- **Tab menyatu dengan kartu tanpa garis.** `.pcard__win` memakai
+  `border-radius: 0 18px 18px 18px` — sudut kiri-atas sengaja **siku** karena
+  di situlah tab menempel. Sebelumnya keempat sudut 18px, sehingga lengkungan
+  kiri-atas kartu menyembul di bawah tab yang bersudut siku (`8px 8px 0 0`)
+  dan terbaca sebagai garis terputus. Ketiga sudut lain tetap melengkung.
 - Kartu skill tidak lagi memakai `--p` dan tidak memakai `opacity`. `js/main.js`
   menghitung variabel per kartu setiap frame: `--tx`/`--ty` (geser dari tempat
   duduknya di grid), `--tz` (kedalaman 3D), `--sc` (skala), `--lift` (kartu
@@ -564,16 +599,17 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
   - Kalau garis baca dinaikkan (mis. 0.55 = tengah layar), animasi baru mulai
     setelah baris pertama naik jauh ke atas layar — terasa "menunggu". Karena
     itu `READ_LINE` sengaja 1.0.
-- **`--roadmap-n` wajib diset SEBELUM `stage.clientHeight` dibaca** di
-  `layout()`, karena tinggi panggung = `--roadmap-n × --roadmap-row-h`. Kalau
-  diset sesudahnya, `H` akan terbaca dari tinggi lama dan seluruh geometri
-  meleset.
+- **Tinggi panggung harus diset sebelum `stage.clientHeight` dibaca** di
+  `layout()`, karena `H` dipakai untuk `viewBox` SVG. `layout()` menulis
+  `--roadmap-stage-h` lebih dulu, baru membaca `clientHeight`. Kalau urutannya
+  dibalik, `H` terbaca dari tinggi lama dan seluruh geometri meleset.
 - Langkah yang belum tercapai diberi kelas `.is-ahead` (`visibility: hidden`),
   jadi tidak ada judul yang "menggantung" menunggu garis datang.
 - Lebar zig-zag diatur variabel CSS `--roadmap-rope` (semua breakpoint = 1,
-  artinya selebar panggung). Tinggi satu baris diatur `--roadmap-row-h`
-  (desktop 40vh, tablet 44vh, ponsel 46vh). Lebar label per baris dihitung JS
-  (`--label-w`) dan tingginya dibatasi `--label-h`.
+  artinya selebar panggung). `--roadmap-row-h` dan `--roadmap-stage-h` **tidak
+  ditulis di CSS** — keduanya diisi JS dari tinggi label nyata, supaya tidak
+  ada dua sumber kebenaran yang bisa berbeda. Jumlah kolom juga dipilih JS
+  (lihat `solve(perRowTry)`), bukan dipatok per breakpoint.
 - Garis digambar ulang pada `resize` (debounce 150ms), perubahan breakpoint
   (`matchMedia`), `ResizeObserver` pada panggung, dan setelah
   `document.fonts.ready` (font mengubah tinggi baris).

@@ -955,16 +955,22 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   --roadmap-stroke: clamp(10px, 1vw, 16px); /* tebal garis (12–18px) */
   --roadmap-rope: 1; /* lebar zig-zag: 1 = selebar panggung */
   --roadmap-node: 54px; /* diameter lingkaran penanda */
-  --roadmap-row-h: 40vh; /* tinggi satu baris zig-zag (cukup untuk belokan U) */
+  /* `--roadmap-row-h` & `--roadmap-stage-h` TIDAK ditulis di sini:
+     keduanya diisi JS dari tinggi label nyata, supaya tinggi panggung
+     tidak pernah lebih besar dari isinya (penyebab jarak menganga di
+     ponsel). Nilai di bawah hanya jaring pengaman sebelum JS jalan. */
+  --roadmap-stage-h: 70vh;
   --roadmap-font-title: clamp(18px, 1.55vw, 26px);
   position: relative;
 }
 
-/* Tinggi panggung = jumlah BARIS zig-zag × tinggi per baris.
-   --roadmap-n diisi JS dari jumlah baris (bukan jumlah mata kuliah). */
+/* Tinggi panggung dihitung JS dari kebutuhan isi (lihat layout() di
+   main.js): jarak antar baris × jumlah baris + ruang label terluar.
+   `--roadmap-row-h` diisi JS dalam px, jadi tidak ada lagi ruang kosong
+   menganga di atas/bawah jalur pada layar ponsel. */
 .roadmap__stage {
   position: relative;
-  height: calc(var(--roadmap-n, 4) * var(--roadmap-row-h));
+  height: var(--roadmap-stage-h, 70vh);
   /* jarak dari judul/lede supaya label baris pertama (yang duduk di ATAS
      garis) tidak menimpa teks pembuka */
   margin-top: clamp(48px, 7vh, 96px);
@@ -1224,6 +1230,10 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   padding: 0 15px 0 10px;
   background: var(--accent);
   color: #16140f;
+  /* Sudut bawah tab siku (0) karena langsung menyambung ke tepi atas kartu.
+     Sudut kiri-atas kartu juga dibuat siku (lihat .pcard__win) supaya
+     pertemuan tab ↔ kartu tidak menyisakan lengkungan yang terbaca
+     sebagai garis terputus. */
   border-radius: 8px 8px 0 0;
   font-family: var(--mono);
   font-size: 11.5px;
@@ -1242,7 +1252,10 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   height: auto;
   background: var(--paper);
   color: var(--ink);
-  border-radius: 18px;
+  /* Sudut kiri-atas siku: di situlah tab berwarna menempel. Kalau sudutnya
+     melengkung (18px), lengkungan itu menyembul di bawah tab yang bersudut
+     siku dan tampak seperti garis terputus. Tiga sudut lain tetap 18px. */
+  border-radius: 0 18px 18px 18px;
   overflow: hidden;
   box-shadow: 0 26px 60px rgba(0, 0, 0, 0.45);
   /* kartu yang sudah terlewati mengecil dari tepi atas, sedangkan tab
@@ -1821,11 +1834,14 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
 .scard.is-focus { z-index: 40; }
 
 /* lapisan gelap: kartu yang berada di belakang orbit tampak tertutup
-   bayangan, jadi tepinya tetap terlihat padat dan tidak saling menembus */
+   bayangan, jadi tepinya tetap terlihat padat dan tidak saling menembus.
+   `z-index` dinaikkan supaya lapisan ini juga menutup angka sudut, oval,
+   dan ikon — kalau tidak, isi kartu tetap "menyala" di belakang orbit. */
 .scard__face::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 5;
   border-radius: inherit;
   background: #14120e;
   opacity: calc(var(--veil, 0) * 0.72);
@@ -1833,96 +1849,136 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   transition: opacity 0.12s linear;
 }
 
+/* --- kartu gaya UNO ---------------------------------------------------
+   Tiruan kartu Uno asli: bingkai putih tebal, bidang warna aksen, dan
+   oval putih BESAR yang diputar miring (-20 derajat) sampai menyentuh
+   tepi kartu, persis kartu Uno. Di dalam oval ada LOGO keahlian
+   (menggantikan angka besar Uno), sedangkan angkanya hanya di dua sudut
+   berlawanan: kiri-atas dan salinan yang diputar 180 derajat di
+   kanan-bawah. Tidak ada teks apa pun di dalam kartu.
+   ------------------------------------------------------------------- */
 .scard__face {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: block;
   aspect-ratio: 3 / 4;
-  padding: clamp(8px, 0.85vw, 12px);
-  border-radius: 10px;
+  /* Semua ukuran diturunkan dari lebar kartu (--cw ditulis JS) supaya
+     proporsi Uno tetap sama dari ponsel sampai desktop, dan tetap
+     seimbang saat dek mengecil di jendela pendek. */
+  --radius: clamp(9px, 1.1vw, 13px);
+  --frame: clamp(3.5px, 0.46vw, 6px);
+  --num-size: clamp(10px, calc(var(--cw, 140px) * 0.125), 17px);
+  --corner: clamp(5px, 0.5vw, 9px);
+  padding: 0;
+  border-radius: var(--radius);
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 22% 0%, rgba(255, 255, 255, 0.32), transparent 62%),
-    linear-gradient(158deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #17150f));
-  color: #16140f;
-  box-shadow:
-    0 14px 28px rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  /* bingkai putih: latar kartu putih, bidang warna digambar ::before */
+  background: #fff;
+  color: #fff;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.3);
   transform-style: preserve-3d;
   transition: transform var(--hov) var(--hov-ease), box-shadow var(--hov) var(--hov-ease);
+}
+/* bidang warna di dalam bingkai putih. Gradasi tipis memberi kesan
+   kartu bertebal, bukan stiker datar. */
+.scard__face::before {
+  content: "";
+  position: absolute;
+  inset: var(--frame);
+  border-radius: calc(var(--radius) - var(--frame));
+  /* fallback untuk browser tanpa `color-mix` */
+  background: var(--accent);
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, var(--accent) 92%, #ffffff) 0%,
+    var(--accent) 46%,
+    color-mix(in srgb, var(--accent) 90%, #17140f) 100%
+  );
 }
 .scard:hover .scard__face,
 .scard:focus-visible .scard__face,
 .scard.is-focus .scard__face {
   transform: translateY(-9px) rotateX(var(--hrx, 0deg)) rotateY(var(--hry, 0deg)) scale(1.035);
-  box-shadow:
-    0 26px 50px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.42);
 }
 
-.scard__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: var(--mono);
-  font-size: clamp(9.5px, 0.8vw, 11px);
-  letter-spacing: 0.08em;
-  opacity: 0.78;
+/* angka sudut: seperti kartu Uno, angka kecil di kiri-atas dan salinan
+   yang diputar 180 derajat di kanan-bawah. Putih dengan bayangan tipis
+   supaya tetap terbaca di atas warna aksen yang terang. */
+.scard__num {
+  position: absolute;
+  z-index: 3;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: var(--num-size);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34), 0 0 1px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
 }
-.scard__suit { font-size: 1.1em; opacity: 0.72; }
+.scard__num--tl {
+  top: calc(var(--frame) + var(--corner));
+  left: calc(var(--frame) + var(--corner));
+}
+.scard__num--br {
+  right: calc(var(--frame) + var(--corner));
+  bottom: calc(var(--frame) + var(--corner));
+  transform: rotate(180deg);
+}
 
+/* oval putih Uno: hanya GARIS (outline), bukan bidang penuh, diputar
+   miring seperti kartu aslinya. Isinya angka besar + logo keahlian. */
 .scard__crest {
-  flex: 1;
+  position: absolute;
+  inset: var(--frame);
+  z-index: 1;
   display: grid;
   place-items: center;
-  margin: clamp(5px, 0.7vw, 9px) 0;
-  border-radius: 100px 100px 8px 8px;
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.scard__crest::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Oval Uno: bidang putih PENUH (bukan garis), persis kartu aslinya.
+     Elemen oval sengaja LEBIH LEBAR dari kartu (115% area dalam), jadi
+     kedua ujungnya terpotong tepi kiri & kanan - itulah yang membuat
+     oval Uno terasa besar dan "melebar". Dengan rasio 1.10 : 1 dan
+     putaran -20 derajat, tinggi oval yang terlihat = +-73% tinggi kartu
+     dan lebarnya memenuhi seluruh lebar kartu. Warna aksen hanya
+     tersisa di keempat sudut - di situlah angka sudut duduk. */
+  width: 115%;
+  aspect-ratio: 1.10 / 1;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%) rotate(-20deg);
 }
 .scard__crest svg {
-  width: 46%;
-  max-width: 44px;
+  position: relative;
+  z-index: 1;
+  width: clamp(16px, calc(var(--cw, 140px) * 0.29), 40px);
   height: auto;
   fill: none;
-  stroke: #16140f;
-  stroke-width: 1.5;
+  /* fallback: tinta gelap kalau `color-mix` belum didukung */
+  stroke: #17140f;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.82;
 }
-
-.scard__foot {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: none;
-  /* kaki kartu selalu di dasar; kesejajaran nama antar kartu dijamin oleh
-     tinggi minimum catatan di bawah (dua baris), bukan oleh tinggi kaki
-     kartu — supaya di kartu pendek isinya tidak meluber */
-  min-height: 0;
-  justify-content: flex-end;
+/* logo memakai warna kartu yang digelapkan - seperti angka Uno yang
+   berwarna sama dengan bidangnya, tetapi tetap terbaca di atas oval putih */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .scard__crest svg {
+    stroke: color-mix(in srgb, var(--accent) 62%, #14120e);
+  }
 }
-.scard__name {
-  font-weight: 800;
-  /* ukuran mengikuti lebar kartu (--cw ditulis JS) supaya nama panjang
-     seperti TROUBLESHOOT tidak terpotong saat dek mengecil di jendela
-     pendek */
-  font-size: clamp(7.5px, calc(var(--cw, 140px) * 0.092), 12.5px);
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.scard__note {
-  font-family: var(--mono);
-  font-size: clamp(9px, 0.66vw, 10px);
-  line-height: 1.3;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.7;
-  /* dua baris selalu disediakan agar tinggi kaki kartu seragam */
-  min-height: 2.6em;
+/* logo memakai warna kartu yang digelapkan - seperti angka Uno yang
+   berwarna sama dengan bidangnya, tapi tetap terbaca di atas oval putih */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .scard__crest svg {
+    stroke: color-mix(in srgb, var(--accent) 55%, #17140f);
+  }
 }
 
 /* ============================================================
@@ -2327,10 +2383,11 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
     align-items: start;
     margin-bottom: 30px;
   }
-  /* roadmap di tablet/ponsel: zig-zag lebih sempit, judul lebih kecil */
+  /* roadmap di tablet/ponsel: zig-zag lebih sempit, judul lebih kecil.
+     Jarak antar baris TIDAK diatur di sini — dihitung JS dari tinggi label
+     nyata (lihat layout() di main.js) supaya tidak ada ruang kosong. */
   .roadmap {
     --roadmap-rope: 1;
-    --roadmap-row-h: 44vh;
     --roadmap-node: 46px;
     --roadmap-font-title: clamp(17px, 2.2vw, 24px);
   }
@@ -2488,9 +2545,9 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   /* mata kuliah (roadmap) di ponsel */
   .kuliah { padding-top: 74px; padding-bottom: 56px; }
   .kuliah__title { font-size: clamp(26px, 7.4vw, 36px); }
+  /* jarak antar baris dihitung JS (lihat layout() di main.js), bukan di sini */
   .roadmap {
     --roadmap-rope: 1;
-    --roadmap-row-h: 46vh;
     --roadmap-stroke: 9px;
     --roadmap-node: 40px;
     --roadmap-font-title: clamp(15px, 4.1vw, 20px);
@@ -2538,10 +2595,8 @@ html:not(.js-entrance) .reveal { opacity: 1; transform: none; }
   .slist__desc { font-size: 12px; line-height: 1.45; }
   .slist__dot { margin-top: 6px; }
   .deck { width: min(100%, 386px); gap: 8px; }
-  .scard__head { font-size: 9.5px; }
-  .scard__name { font-size: clamp(8.5px, calc(var(--cw, 140px) * 0.095), 10px); letter-spacing: -0.01em; }
-  .scard__note { display: none; }
-  .scard__crest svg { width: 44%; max-width: 28px; }
+  /* kartu Uno: semua ukuran ikut lebar kartu (--cw), tidak perlu
+     penyesuaian khusus di ponsel */
 
   /* organisasi di ponsel */
   .org { padding-top: 74px; padding-bottom: 64px; }
