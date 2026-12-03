@@ -11,8 +11,19 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23121110'/%3E%3Cpath d='M13 2L3 14h9l-1 8 10-12h-9l1-8z' fill='%23ede6dc'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap"
-    rel="stylesheet" />
+  <!-- Font dimuat TANPA memblokir render: `media="print"` + `onload` membuat
+       stylesheet font tidak masuk jalur kritis. Di ponsel dengan jaringan
+       lambat, stylesheet Google Fonts bisa tertahan beberapa detik; kalau
+       memblokir render, seluruh halaman (termasuk nama) tidak dilukis
+       sampai font datang. Dengan pola ini halaman langsung tampil memakai
+       font sistem, lalu berganti ke Inter Tight begitu font siap
+       (`display=swap`). -->
+  <link rel="stylesheet" media="print" onload="this.media='all'"
+    href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap" />
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap" />
+  </noscript>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 
@@ -130,8 +141,6 @@
         </figure>
 
         <div class="about__body">
-          <p class="about__eyebrow reveal" data-reveal style="--d: 60ms">(TENTANG SAYA)</p>
-
           <h2 class="about__title reveal" id="about-title" data-reveal style="--d: 130ms">
             Dari skema di atas kertas jadi alat yang benar-benar bekerja.
           </h2>

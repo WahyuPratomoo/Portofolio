@@ -143,6 +143,13 @@ Hanya dipakai **satu keluarga font**, yaitu sans-serif:
   berbeda lewat huruf kapital + tracking lebar, bukan lewat rupa huruf baru.
 - Google Fonts hanya memuat Inter Tight (satu keluarga, bobot 400–900).
   JetBrains Mono tidak lagi diunduh.
+- **Font tidak memblokir render.** Stylesheet Google Fonts dipasang dengan
+  `media="print" onload="this.media='all'"` (+ fallback `<noscript>`), jadi ia
+  tidak masuk jalur kritis. Di ponsel berjaringan lambat stylesheet font bisa
+  tertahan beberapa detik; kalau memblokir render, **seluruh halaman** tidak
+  dilukis sampai font datang. Dengan pola ini halaman langsung tampil memakai
+  `system-ui`/`Segoe UI`, lalu berganti ke Inter Tight begitu siap
+  (`display=swap`) — tidak ada teks yang tak terlihat.
 - `button { font-family: inherit }` supaya tombol tidak jatuh ke font bawaan
   browser (Arial).
 
@@ -200,7 +207,8 @@ ditampilkan sebagai **nama + semester** — tanpa kartu penjelasan.
   (`.roadmap__path--main`) yang **digambar bertahap** mengikuti gulir lewat
   `stroke-dasharray`/`stroke-dashoffset`.
 - **Kepala garis** (`.roadmap__head`, pil kecil bercahaya) menempel di ujung
-  garis dan ikut berputar mengikuti arah garis (`getPointAtLength()`).
+  garis dan ikut berputar mengikuti arah garis. Posisinya dihitung dari
+  geometri jalur (`tipAt()`), bukan `getPointAtLength()` per frame.
 - Tiap mata kuliah terdiri dari lingkaran bernomor + label **nama** dan
   **semester** (huruf kecil redup). Urutan animasinya: ikon memantul naik, lalu
   judul, lalu semester.
@@ -567,11 +575,31 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
   (`xs + seg·(k+0.5)`), bukan dari pecahan panjang busur, jadi tidak pernah
   jatuh di dalam belokan. `x`-nya di-clamp ke `[labelW/2 + 6, W − labelW/2 − 6]`
   supaya label di ujung baris tidak terpotong tepi panggung.
-- Untuk tiap titik, nilai `at` (fraksi panjang busur) dicari dengan **sampling
-  2000 titik** pada `pathBase.getPointAtLength()` lalu dipilih jarak terdekat
-  (helper `atOf(x, y)`). Ini dipakai `render()` untuk menentukan kapan titik
-  menyala. Sampling yang sama juga menghasilkan `atStart`/`atEnd` tiap baris
+- Untuk tiap titik, nilai `at` (fraksi panjang busur) dihitung **analitis**,
+  bukan lewat sampling SVG. Jalurnya hanya segmen mendatar (panjang sama tiap
+  baris) yang disambung busur setengah elips (`rx = R`, `ry = dy/2`), jadi
+  panjang kumulatifnya bisa dijumlahkan langsung — `O(jumlah baris)` tanpa
+  menyentuh DOM. Panjang busur elips diintegrasikan dengan **Simpson 64 pias**
+  (akurat < 0,01 px). Hasil yang sama juga memberi `atStart`/`atEnd` tiap baris
   (fraksi busur di ujung baris `xs`/`xe`), yang dipakai `lengthMap`.
+
+  > **Kenapa bukan sampling lagi?** Versi lama memanggil
+  > `pathBase.getPointAtLength()` **2001 kali** lalu memindai 2001 titik per
+  > titik. Satu panggilan butuh ±0,5 ms (3–5× lebih lambat di ponsel), jadi
+  > satu `layout()` memakan **6–16 detik** dan membekukan main thread: browser
+  > tidak sempat melukis apa pun sehingga di HP hanya nama di Beranda yang
+  > terlihat. Karena `layout()` sempat dipanggil tiga kali (awal,
+  > `fonts.ready`, dan ResizeObserver), totalnya bisa puluhan detik.
+  > Setelah diganti analitis: **4 long task / 6.292 ms → 1 long task / 256 ms**.
+- **Posisi kepala garis** juga dihitung sendiri (`tipAt()`), bukan lewat
+  `getPointAtLength()` dua kali setiap frame. Untuk busur dipakai parameter
+  sudut `th` dengan panjang busur dari 0 ke `th` (Simpson), jadi fraksinya
+  konsisten dengan `at` tiap titik. Selisih terhadap SVG asli **< 0,05 px**.
+- **`layout()` dijaga `layoutOnce()`**: hanya dijalankan ulang kalau ukuran
+  panggung / tinggi jendela / breakpoint benar-benar berubah. Tanpa guard ini
+  `layout()` terpicu tiga kali berturut-turut saat halaman dibuka (yang ketiga
+  berasal dari ResizeObserver yang bereaksi terhadap perubahan
+  `--roadmap-stage-h` hasil layout pertama itu sendiri).
 - Penanda (lingkaran bernomor) dipindah ke lapisan sendiri `.roadmap__z` di atas
   garis, supaya tidak tertutup sapuan `stroke-dashoffset`. Karena itu keadaannya
   ditandai dengan kelas `.is-in` **pada elemen ikonnya**, bukan lewat

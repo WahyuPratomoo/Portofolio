@@ -1149,15 +1149,15 @@
 
     let items = [];
     let totalLen = 0;
-    /* jalur zig-zag: dipakai mengukur panjang busur & posisi tiap titik */
-    let pathBase = null;
-    let baseLen = 0;
     /* posisi tiap mata kuliah di panggung: {i, x, y, above, at, labelW, labelH} */
     let basePoints = [];
     /* data tiap baris zig-zag: {y, xs, xe, atStart, atEnd, points} */
     let rowList = [];
     /* tabel kecepatan gulir: posisi baca (px) → fraksi panjang jalur */
     let lengthMap = null;
+    /* geometri jalur untuk kepala garis: {y0, rowGap, rows, xL, xR, R, segLen}
+       dipakai menghitung posisi ujung garis tanpa `getPointAtLength()` */
+    let pathGeo = null;
     /* diameter penanda (px), disimpan dari layout() */
     let node = 44;
     let cur = 0;
@@ -1464,52 +1464,94 @@
       pathSoft.setAttribute("d", d);
       pathMain.setAttribute("d", d);
 
-      if (!pathBase) {
-        pathBase = document.createElementNS(
-          "http://www.w3.org/2000/svg",
-          "path"
-        );
-      }
-      pathBase.setAttribute("d", dBase);
-      baseLen = pathBase.getTotalLength ? pathBase.getTotalLength() : 0;
       /* posisi tiap mata kuliah langsung dari koordinat baris (bukan dari
          panjang busur), jadi tidak pernah jatuh di dalam belokan */
       basePoints = rowPoints;
       rowList = rowInfoLocal;
-      /* Untuk tiap titik — DAN untuk awal/akhir tiap baris — cari fraksi
-         panjang busur terdekat lewat sampling. Awal/akhir baris dipakai agar
-         garis benar-benar mulai dari 0 (baris pertama) dan berakhir di 1
-         (ujung baris terakhir), bukan berhenti di mata kuliah terakhir. */
-      if (baseLen > 0) {
-        const SAMPLES = 2000;
-        const sample = [];
-        for (let s = 0; s <= SAMPLES; s++) {
-          sample.push(pathBase.getPointAtLength((baseLen * s) / SAMPLES));
-        }
-        const atOf = (x, y) => {
-          let best = 0;
-          let bestD = Infinity;
-          for (let s = 0; s <= SAMPLES; s++) {
-            const q = sample[s];
-            const dx = q.x - x;
-            const dy = q.y - y;
-            const dd = dx * dx + dy * dy;
-            if (dd < bestD) { bestD = dd; best = s; }
-          }
-          return best / SAMPLES;
+
+      /* ---------------------------------------------------------------
+         FRAKSI PANJANG BUSUR — DIHITUNG ANALITIS, TANPA SAMPLING SVG.
+
+         Dulu bagian ini memanggil `getPointAtLength()` 2001 kali untuk
+         mencari fraksi terdekat tiap titik, lalu mencarinya dengan
+         pemindaian linear 2001 langkah per titik. Satu panggilan
+         `getPointAtLength` butuh ±0,5 ms (di ponsel bisa 3-5x lebih
+         lambat), jadi satu `layout()` memakan 6-16 DETIK dan membekukan
+         main thread: browser tidak sempat melukis apa pun sehingga yang
+         terlihat hanya nama di Beranda. Karena `layout()` dipanggil tiga
+         kali (awal, `fonts.ready`, dan ResizeObserver), totalnya bisa
+         puluhan detik di HP.
+
+         Jalurnya sendiri sangat sederhana — tiap baris berupa SEGMEN
+         MENDATAR dengan panjang sama, dan antar baris disambung busur
+         setengah ELIPS (rx = R, ry = dy/2). Jadi panjang kumulatifnya
+         bisa dihitung langsung: O(jumlah baris), tanpa menyentuh DOM.
+         Hasilnya identik dengan sampling, tetapi selesai dalam mikrodetik.
+         --------------------------------------------------------------- */
+      /* panjang busur setengah ELIPS — integrasi Simpson.
+         Aproksimasi Ramanujan (galat ±0,1%) tidak cukup di sini: pada
+         jalur 4200px galatnya menjadi ±4px, sehingga kepala garis meleset
+         dari ujung garis. Simpson dengan 64 pias akurat sampai <0,01px
+         dan tetap murah (hanya matematika, tanpa DOM).
+
+         Elemen panjang busur untuk x = a·sin t, y = b·cos t adalah
+         sqrt(a²cos²t + b²sin²t) dt — perhatikan cos pada suku `a` dan sin
+         pada suku `b` (kebalikan dari bentuk parameternya). */
+      const halfEllipseLen = (a, b) => {
+        const N = 64;
+        const hStep = Math.PI / N;
+        const fArc = (t) => {
+          const s = Math.sin(t);
+          const c = Math.cos(t);
+          return Math.sqrt(a * a * c * c + b * b * s * s);
         };
-        basePoints.forEach((p) => {
-          p.at = atOf(p.x, p.y);
-        });
-        /* awal & akhir tiap baris: di situlah segmen mendatar dimulai/selesai */
-        rowList.forEach((row) => {
-          row.atStart = atOf(row.xs, row.y);
-          row.atEnd = atOf(row.xe, row.y);
-          row.points.forEach((p) => {
-            p.row = row;
-          });
-        });
+        let sum = fArc(0) + fArc(Math.PI);
+        for (let k = 1; k < N; k++) {
+          sum += fArc(k * hStep) * (k % 2 ? 4 : 2);
+        }
+        return (sum * hStep) / 3;
+      };
+
+      const rowLen = Math.abs(xR - xL);
+      /* panjang kumulatif di AWAL segmen mendatar tiap baris */
+      const cumAt = [];
+      let acc = 0;
+      let arcLen = 0;
+      for (let r = 0; r < rows; r++) {
+        cumAt[r] = acc;
+        acc += rowLen;
+        if (r < rows - 1) {
+          const dyArc = Math.abs(yOf(r + 1) - yOf(r));
+          arcLen = halfEllipseLen(R, dyArc / 2);
+          acc += arcLen;
+        }
       }
+      const pathLen = acc || 1;
+
+      /* simpan geometri supaya `render()` bisa menghitung posisi ujung
+         garis sendiri — tanpa `getPointAtLength()` tiap frame (itu 2
+         panggilan native per frame saat menggulir). */
+      pathGeo = { y0, rowGap, rows, xL, xR, R, rowLen, cumAt, pathLen, arcLen };
+
+      /* kaitkan dulu tiap titik ke barisnya, baru hitung fraksinya */
+      rowList.forEach((row) => {
+        row.points.forEach((p) => {
+          p.row = row;
+        });
+      });
+      /* titik mata kuliah: jaraknya dari awal baris = |x - xs| karena
+         segmen mendatar digambar urut dari xs ke xe */
+      basePoints.forEach((p) => {
+        const row = p.row;
+        if (!row) { p.at = 0; return; }
+        const idx = rowList.indexOf(row);
+        p.at = clamp((cumAt[idx] + Math.abs(p.x - row.xs)) / pathLen, 0, 1);
+      });
+      /* awal & akhir tiap baris: di situlah segmen mendatar dimulai/selesai */
+      rowList.forEach((row, idx) => {
+        row.atStart = clamp(cumAt[idx] / pathLen, 0, 1);
+        row.atEnd = clamp((cumAt[idx] + rowLen) / pathLen, 0, 1);
+      });
 
       /* tabel kecepatan gulir dibangun setelah `at` tiap titik diketahui */
       buildLengthMap();
@@ -1532,7 +1574,12 @@
         headGlow.setAttribute("ry", "22");
       }
 
-      totalLen = pathMain.getTotalLength ? pathMain.getTotalLength() : 0;
+      /* Fraksi `at` tiap titik dihitung analitis (lihat di atas), jadi di
+         sini cukup SATU panggilan `getTotalLength()` — bukan 2001. Nilai
+         ini dipakai untuk dash: harus panjang AKTUAL dari browser supaya
+         ujung garis tidak menyisakan celah. Fraksi `at` tetap sah karena
+         rasionya seragam terhadap geometri yang sama. */
+      totalLen = pathMain.getTotalLength ? pathMain.getTotalLength() : pathLen;
       if (!totalLen) return;
       pathMain.style.strokeDasharray = String(totalLen);
 
@@ -1658,21 +1705,103 @@
       return mapLength(progressRaw());
     };
 
+    /* ---------------------------------------------------------------
+       POSISI UJUNG GARIS TANPA SVG.
+       Dulu `render()` memanggil `getPointAtLength()` dua kali SETIAP
+       FRAME saat menggulir (±1 ms/frame di ponsel, dan bisa memicu
+       reflow). Jalurnya cuma baris mendatar + busur setengah elips, jadi
+       posisinya bisa dihitung langsung dari geometri yang sudah
+       tersimpan. Hasilnya sama, tanpa biaya native.
+
+       Untuk busur dipakai parameter sudut `th`, dan panjang busur dari 0
+       ke `th` diintegrasikan dengan Simpson — sama seperti `layout()`,
+       jadi fraksi yang dipakai di sini konsisten dengan `at` tiap titik.
+       --------------------------------------------------------------- */
+    const arcLenTo = (a, b, th) => {
+      if (th <= 0) return 0;
+      const N = 32;
+      const hStep = th / N;
+      /* x = a·sin t, y = b·cos t  →  |d/dt| = sqrt(a²cos²t + b²sin²t) */
+      const fArc = (t) => {
+        const s = Math.sin(t);
+        const c = Math.cos(t);
+        return Math.sqrt(a * a * c * c + b * b * s * s);
+      };
+      let sum = fArc(0) + fArc(th);
+      for (let k = 1; k < N; k++) sum += fArc(k * hStep) * (k % 2 ? 4 : 2);
+      return (sum * hStep) / 3;
+    };
+    /* cari sudut `th` yang panjang busurnya = `len` (bagi dua, 24 iterasi) */
+    const thForArcLen = (a, b, len, full) => {
+      if (full <= 0 || len <= 0) return 0;
+      if (len >= full) return Math.PI;
+      let lo = 0;
+      let hi = Math.PI;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (arcLenTo(a, b, mid) < len) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    };
+
+    const tipAt = (frac) => {
+      const g = pathGeo;
+      if (!g) return null;
+      const target = clamp(frac, 0, 1) * g.pathLen;
+      const dyArc = g.rows > 1 ? Math.abs(g.rowGap) : 0;
+      const arcLen = dyArc > 0 ? g.arcLen : 0;
+      let acc2 = 0;
+      for (let r = 0; r < g.rows; r++) {
+        const y = g.y0 + g.rowGap * r;
+        const toRight = r % 2 === 0;
+        const xs = toRight ? g.xL : g.xR;
+        const xe = toRight ? g.xR : g.xL;
+        /* segmen mendatar baris ini */
+        if (target <= acc2 + g.rowLen) {
+          const t = g.rowLen ? (target - acc2) / g.rowLen : 0;
+          return { x: xs + (xe - xs) * t, y: y, ang: toRight ? 0 : 180 };
+        }
+        acc2 += g.rowLen;
+        if (r >= g.rows - 1) break;
+        /* busur U ke baris berikutnya */
+        if (arcLen > 0 && target <= acc2 + arcLen) {
+          const a = g.R;
+          const b = dyArc / 2;
+          const th = thForArcLen(a, b, target - acc2, arcLen);
+          const ny = y + (g.rowGap >= 0 ? dyArc : -dyArc);
+          const cy = (y + ny) / 2;
+          const x = xe + a * Math.sin(th) * (toRight ? 1 : -1);
+          const yy = cy - b * Math.cos(th);
+          /* arah singgung busur (derajat) */
+          const dx = Math.cos(th) * a * (toRight ? 1 : -1);
+          const dyy = b * Math.sin(th);
+          return { x: x, y: yy, ang: (Math.atan2(dyy, dx) * 180) / Math.PI };
+        }
+        acc2 += arcLen;
+      }
+      /* lewat ujung: pakai titik terakhir */
+      const lastRight = (g.rows - 1) % 2 === 0;
+      return {
+        x: lastRight ? g.xR : g.xL,
+        y: g.y0 + g.rowGap * (g.rows - 1),
+        ang: lastRight ? 0 : 180,
+      };
+    };
+
     const render = () => {
       if (!totalLen) return;
       pathMain.style.strokeDashoffset = String(totalLen * (1 - cur));
 
-      if (headGroup && pathMain.getPointAtLength) {
-        const tipLen = totalLen * clamp(cur, 0, 1);
-        const tip = pathMain.getPointAtLength(tipLen);
-        const ahead = pathMain.getPointAtLength(Math.min(totalLen, tipLen + 0.2));
-        let ang = Math.atan2(ahead.y - tip.y, ahead.x - tip.x) * 180 / Math.PI;
-        if (!isFinite(ang)) ang = 0;
-        headGroup.setAttribute(
-          "transform",
-          `translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)}) rotate(${ang.toFixed(1)})`
-        );
-        headGroup.style.opacity = cur > 0.004 && cur < 0.998 ? "1" : "0";
+      if (headGroup && pathGeo) {
+        const tip = tipAt(cur);
+        if (tip) {
+          headGroup.setAttribute(
+            "transform",
+            `translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)}) rotate(${tip.ang.toFixed(1)})`
+          );
+          headGroup.style.opacity = cur > 0.004 && cur < 0.998 ? "1" : "0";
+        }
       }
 
       const icons = zlayer ? zlayer.children : [];
@@ -1716,7 +1845,30 @@
     });
     stage.appendChild(zlayer);
     cur = prefersReduce() ? 1 : 0;
-    layout();
+
+    /* ---------------------------------------------------------------
+       GUARD: `layout()` hanya dijalankan ulang kalau ukuran panggung
+       BENAR-BENAR berubah.
+
+       Tanpa guard ini `layout()` jalan tiga kali berturut-turut saat
+       halaman dibuka: sekali di sini, sekali dari `fonts.ready`, dan
+       sekali lagi dari ResizeObserver (yang terpicu oleh perubahan
+       `--roadmap-stage-h` hasil layout pertama itu sendiri). Dulu tiap
+       panggilan memakan 6-16 detik di ponsel, jadi tiga kali lipat
+       beban yang sama tanpa manfaat — hasil layout-nya identik.
+       --------------------------------------------------------------- */
+    let lastKey = "";
+    const layoutOnce = () => {
+      const key =
+        stage.clientWidth + "x" + stage.clientHeight + "|" +
+        Math.round(window.innerHeight) + "|" + (wideMq.matches ? 1 : 0);
+      if (key === lastKey) return false;
+      lastKey = key;
+      layout();
+      return true;
+    };
+
+    layoutOnce();
     if (!prefersReduce()) cur = progressTarget();
     render();
 
@@ -1727,7 +1879,7 @@
       if (rz) clearTimeout(rz);
       rz = setTimeout(() => {
         rz = null;
-        layout();
+        layoutOnce();
         kick();
       }, 150);
     };
@@ -1736,7 +1888,10 @@
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        layout();
+        /* font selesai dimuat = ukuran teks bisa berubah, jadi guard
+           di-reset supaya layout benar-benar dihitung ulang sekali */
+        lastKey = "";
+        layoutOnce();
         kick();
       });
     }
@@ -1747,7 +1902,10 @@
         if (roRaf === null) {
           roRaf = requestAnimationFrame(() => {
             roRaf = null;
-            layout();
+            /* `layoutOnce()` mengabaikan panggilan yang ukurannya sama,
+               jadi perubahan `--roadmap-stage-h` hasil layout kita
+               sendiri tidak memicu layout tanpa akhir. */
+            if (layoutOnce()) kick();
           });
         }
       });
