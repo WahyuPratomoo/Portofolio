@@ -453,6 +453,14 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
 
 ## Catatan teknis
 
+- **Kode bersih tanpa komentar.** `index.html`, `css/style.css`, dan
+  `js/main.js` sengaja dikirim **tanpa komentar sama sekali** — baik `<!-- -->`,
+  `/* */`, maupun `//`. Semua penjelasan cara kerja dipindahkan ke README ini,
+  jadi berkas yang di-inspect lewat DevTools hanya berisi kode yang benar-benar
+  dijalankan. Penghapusan dilakukan dengan parser yang menghormati string,
+  template literal, dan `url("data:...")`, sehingga tidak ada karakter di dalam
+  nilai yang ikut terpotong; isi kode sebelum dan sesudah pembersihan
+  diverifikasi **identik** karakter per karakter.
 - **Tidak ada layar loading.** Seluruh blok `.loader*` (markup, CSS, dan
   `discharge()`/`whenReady()` di `js/main.js`) sudah dihapus; `html.is-loading`
   juga hilang sehingga halaman tidak lagi dikunci `overflow: hidden` di awal.

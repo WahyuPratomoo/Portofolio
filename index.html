@@ -11,13 +11,7 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23121110'/%3E%3Cpath d='M13 2L3 14h9l-1 8 10-12h-9l1-8z' fill='%23ede6dc'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <!-- Font dimuat TANPA memblokir render: `media="print"` + `onload` membuat
-       stylesheet font tidak masuk jalur kritis. Di ponsel dengan jaringan
-       lambat, stylesheet Google Fonts bisa tertahan beberapa detik; kalau
-       memblokir render, seluruh halaman (termasuk nama) tidak dilukis
-       sampai font datang. Dengan pola ini halaman langsung tampil memakai
-       font sistem, lalu berganti ke Inter Tight begitu font siap
-       (`display=swap`). -->
+
   <link rel="stylesheet" media="print" onload="this.media='all'"
     href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap" />
   <noscript>
@@ -29,25 +23,17 @@
 
 <body>
 
-  <!-- Penanda animasi masuk. Skrip ini SENGAJA diletakkan paling awal di
-       <body> (bukan di akhir) supaya kelas `js-entrance` sudah terpasang
-       sebelum pelukisan pertama: nama langsung beranimasi dari keadaan
-       tersembunyi. Tanpa ini, pada kunjungan pertama browser sempat
-       menggambar nama dalam keadaan diam lebih dulu, sehingga animasinya
-       kadang tidak terlihat dan baru muncul setelah refresh. -->
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("js-entrance");
     }
   </script>
 
-  <!-- kursor kustom: cincin + titik -->
   <div class="cursor" id="cursor" aria-hidden="true">
     <span class="cursor__ring"></span>
     <span class="cursor__dot"></span>
   </div>
 
-  <!-- simbol petir -->
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <defs>
       <symbol id="bolt" viewBox="0 0 24 24">
@@ -74,7 +60,7 @@
   </header>
 
   <main>
-    <!-- ============ BERANDA ============ -->
+
     <section class="home" id="beranda">
       <div class="home__meta">
         <span>(PORTOFOLIO / ©2026)</span>
@@ -104,7 +90,6 @@
         </a>
       </div>
 
-      <!-- garis sirkuit tipis, parallax -->
       <svg class="circuit" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
         <g class="circuit__g" data-depth="0.15">
           <path d="M-20 640 H120 V520 H300 V610 H520" />
@@ -118,7 +103,6 @@
       </svg>
     </section>
 
-    <!-- ============ ABOUT ============ -->
     <section class="about" id="about" aria-labelledby="about-title">
       <div class="hd hd--about reveal" data-reveal>
         <span class="hd__no">01</span>
@@ -197,15 +181,6 @@
       </div>
     </section>
 
-    <!-- ============ MATA KULIAH (ROADMAP) ============ -->
-    <!--
-      Roadmap: satu garis tebal digambar bertahap mengikuti gulir.
-      DAFTAR LANGKAH ADA DI js/main.js (bagian 8b) pada array `steps`.
-      Menambah/mengganti langkah = ubah array itu saja: title, desc,
-      icon (SVG), side ("left"/"right"), dan at (posisi 0–1 di jalur).
-      Titik, garis, dan tinggi panggung dihitung otomatis dari jumlah
-      langkah — tidak ada koordinat manual di HTML.
-    -->
     <section class="kuliah" id="kuliah" aria-labelledby="kuliah-title">
       <div class="hd hd--kuliah reveal" data-reveal>
         <span class="hd__no">02</span>
@@ -251,16 +226,8 @@
       </a>
     </section>
 
-    <!-- ============ PROJECT ============ -->
-    <!--
-      CARA MENGGANTI / MENAMBAH GAMBAR
-      1. Ganti file di assets/projects/<slug>/01.jpg, 02.jpg, dst.
-      2. Kalau jumlah gambar berubah, salin satu blok <img class="pcard__shot"> di
-         dalam .pcard__slides lalu ubah angka pada src dan alt.
-         Penghitung "01 / 03" dan titik navigasi dibuat otomatis oleh JS.
-    -->
     <section class="project" id="project" aria-labelledby="project-title">
-      <!-- header khas Project: pita rol dengan tajuk besar & penanda tahun -->
+
       <div class="hd hd--project reveal" data-reveal>
         <span class="hd__ribbon">03</span>
         <span class="hd__body">
@@ -282,7 +249,7 @@
       </div>
 
       <div class="pstack">
-        <!-- ---------- 01 SMILE ---------- -->
+
         <article class="pcard" style="--i: 0; --accent: #8ea6ff">
           <span class="pcard__tab">
             <span class="pcard__num">01</span>
@@ -341,7 +308,6 @@
           </div>
         </article>
 
-        <!-- ---------- 02 DREAMPALM ---------- -->
         <article class="pcard" style="--i: 1; --accent: #7fd7a8">
           <span class="pcard__tab">
             <span class="pcard__num">02</span>
@@ -400,7 +366,6 @@
           </div>
         </article>
 
-        <!-- ---------- 03 ANTRAC ---------- -->
         <article class="pcard" style="--i: 2; --accent: #f2a65a">
           <span class="pcard__tab">
             <span class="pcard__num">03</span>
@@ -460,7 +425,6 @@
           </div>
         </article>
 
-        <!-- ---------- 04 WTP ---------- -->
         <article class="pcard" style="--i: 3; --accent: #6ec8d8">
           <span class="pcard__tab">
             <span class="pcard__num">04</span>
@@ -521,7 +485,6 @@
           </div>
         </article>
 
-        <!-- ---------- 05 BUGBUSTER ---------- -->
         <article class="pcard" style="--i: 4; --accent: #e2c96a">
           <span class="pcard__tab">
             <span class="pcard__num">05</span>
@@ -579,9 +542,8 @@
       </div>
     </section>
 
-    <!-- ============ SKILL ============ -->
     <section class="skill" id="skill" aria-labelledby="skill-title">
-      <!-- header khas Skill: nomor mengapung + matriks 3 × 3 kecil -->
+
       <div class="hd hd--skill reveal" data-reveal>
         <span class="hd__no">04</span>
         <span class="hd__body">
@@ -805,18 +767,8 @@
       </div>
     </section>
 
-    <!-- ============ ORGANISASI ============ -->
-    <!--
-      CARA MENGGANTI / MENAMBAH FOTO
-      1. Ganti file di assets/org/ipb-robotic-club/01.jpg, 02.jpg, dst.
-         dan assets/org/himavo-micro-it/01.jpg, 02.jpg, dst.
-      2. Kalau jumlah gambar berubah, salin satu blok <img class="pcard__shot">
-         di dalam .pcard__slides lalu ubah angka pada src dan alt.
-         Penghitung "01 / 02" dan titik navigasi dibuat otomatis oleh JS.
-      3. Foto boleh lanskap 16:10 (1600 × 1000 px) supaya tidak terpotong.
-    -->
     <section class="org" id="organisasi" aria-labelledby="org-title">
-      <!-- header khas Organisasi: cap nomor bulat + garis waktu peran -->
+
       <div class="hd hd--org reveal" data-reveal>
         <span class="hd__stamp">05</span>
         <span class="hd__body">
@@ -936,9 +888,8 @@
       </ul>
     </section>
 
-    <!-- ============ CONTACT ============ -->
     <section class="contact" id="contact" aria-labelledby="contact-title">
-      <!-- header khas Contact: label + nomor bagian berongga di kanan -->
+
       <div class="hd hd--contact reveal" data-reveal>
         <span class="hd__body">
           <span class="hd__k">Kontak</span>
@@ -1013,7 +964,6 @@
     </section>
   </main>
 
-  <!-- ============ LIGHTBOX GALERI ============ -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Galeri proyek" hidden>
     <button class="lightbox__close" type="button" data-close aria-label="Tutup">✕</button>
     <div class="lightbox__stage">
