@@ -604,9 +604,18 @@
         behavior: reduceMotion ? "auto" : "smooth",
         block: "start",
       });
-      if (history.replaceState) history.replaceState(null, "", id);
     });
   });
+
+  if (location.hash && history.replaceState) {
+    const cleanHash = () => {
+      try {
+        history.replaceState(null, "", location.pathname + location.search);
+      } catch (err) {}
+    };
+    if (document.readyState === "complete") cleanHash();
+    else window.addEventListener("load", cleanHash, { once: true });
+  }
 
   const head = document.querySelector(".head");
   const navLinks = Array.from(document.querySelectorAll(".head__nav a"));

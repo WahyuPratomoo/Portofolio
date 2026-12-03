@@ -450,6 +450,11 @@ warna netral (bukan cap amber), plus skala tahun `2024 → 2025 → 2026` bertit
   (`scroll-margin-top`). Ada tujuh item nav; di bawah 900px nav bisa digeser
   mendatar, lalu di ≤470px dibungkus menjadi dua baris yang seimbang — lima item
   di baris pertama, `ORGANIZATION · CONTACT` di baris kedua (`.head__break`).
+- **URL selalu bersih, tanpa `#bagian`.** Klik logo atau item nav tetap melompat
+  ke bagiannya (smooth scroll), tetapi address bar tidak pernah ditulisi hash:
+  alamatnya tetap `pratomo.site` saja. Bila halaman dibuka dengan hash lama
+  (mis. tautan `#project` yang sudah terlanjur dibagikan), hash itu dibersihkan
+  setelah `load` — jadi lompatan awalnya tetap terjadi, lalu URL kembali bersih.
 
 ## Catatan teknis
 
